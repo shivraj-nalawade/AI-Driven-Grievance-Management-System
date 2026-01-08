@@ -1,0 +1,127 @@
+from django.db import models
+from django.contrib.auth.models import User
+from django.utils import timezone
+from datetime import timedelta
+import uuid
+from .validators import validate_mobile
+
+# 1. Department Model
+class Department(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    description = models.TextField(blank=True)
+    default_resolution_days = models.IntegerField(default=30)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+# 2. Category Model
+class Category(models.Model):
+    name = models.CharField(max_length=100)
+    department = models.ForeignKey(Department, on_delete=models.CASCADE)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name_plural = "Categories"
+
+    def __str__(self):
+        return f"{self.name} ({self.department.name})"
+
+# 3. User Profile (Extending built-in User)
+class UserProfile(models.Model):
+    ROLE_CHOICES = [
+        ('SUPER_ADMIN', 'Super Admin'),
+        ('DEPT_HEAD', 'Department Head'),
+        ('OFFICER', 'Officer'),
+        ('VIEWER', 'Viewer'),
+    ]
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    mobile = models.CharField(max_length=10, validators=[validate_mobile])
+    department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True)
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    is_active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return f"{self.user.username} - {self.role}"
+
+# 4. Grievance Model
+class Grievance(models.Model):
+    STATUS_CHOICES = [
+        ('SUBMITTED', 'Submitted'),
+        ('UNDER_REVIEW', 'Under Review'),
+        ('IN_PROGRESS', 'In Progress'),
+        ('RESOLVED', 'Resolved'),
+        ('CLOSED', 'Closed'),
+    ]
+    
+    complaint_id = models.CharField(max_length=20, unique=True, blank=True)
+    citizen_name = models.CharField(max_length=100)
+    citizen_mobile = models.CharField(max_length=10, validators=[validate_mobile])
+    citizen_email = models.EmailField(blank=True, null=True)
+    subject = models.CharField(max_length=200)
+    description = models.TextField()
+    
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
+    department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True)
+    assigned_to = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='SUBMITTED')
+    resolution_summary = models.TextField(blank=True, null=True)
+    
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    deadline = models.DateTimeField(blank=True, null=True) # Made nullable to allow auto-calc
+    
+    citizen_rating = models.IntegerField(null=True, blank=True)
+    citizen_feedback = models.TextField(blank=True, null=True)
+
+    def save(self, *args, **kwargs):
+        # 1. Generate Complaint ID if missing (e.g., GRV-202310-1234)
+        if not self.complaint_id:
+            unique_str = str(uuid.uuid4().hex[:6]).upper()
+            self.complaint_id = f"GRV-{timezone.now().strftime('%Y%m')}-{unique_str}"
+        
+        # 2. Calculate Deadline automatically if not set
+        if not self.deadline and self.department:
+            days = self.department.default_resolution_days
+            self.deadline = timezone.now() + timedelta(days=days)
+        elif not self.deadline:
+            # Default fallback if no department assigned yet (14 days)
+            self.deadline = timezone.now() + timedelta(days=14)
+            
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.complaint_id} - {self.subject}"
+
+# 5. Attachments
+class GrievanceAttachment(models.Model):
+    grievance = models.ForeignKey(Grievance, on_delete=models.CASCADE, related_name='attachments')
+    file = models.FileField(upload_to='grievance_attachments/')
+    uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    file_type = models.CharField(max_length=20)  # 'COMPLAINT' or 'RESOLUTION'
+
+# 6. Status History (Audit Trail)
+class StatusHistory(models.Model):
+    grievance = models.ForeignKey(Grievance, on_delete=models.CASCADE, related_name='history')
+    status = models.CharField(max_length=20)
+    remarks = models.TextField()
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    updated_at = models.DateTimeField(auto_now_add=True)
+
+# 7. Notification Logs
+class NotificationLog(models.Model):
+    TYPE_CHOICES = [
+        ('SMS', 'SMS'),
+        ('EMAIL', 'Email'),
+    ]
+    notification_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
+    recipient = models.CharField(max_length=100)
+    subject = models.CharField(max_length=200, blank=True)
+    message = models.TextField()
+    status = models.CharField(max_length=20)  # 'SENT', 'DELIVERED', 'FAILED'
+    error_message = models.TextField(blank=True, null=True)
+    sent_at = models.DateTimeField(auto_now_add=True)
+    grievance = models.ForeignKey(Grievance, on_delete=models.SET_NULL, null=True, blank=True)

@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.env
+.DS_Store
+
+# Django
+db.sqlite3
+media/
+
+# IDE
+.vscode/
+.idea/

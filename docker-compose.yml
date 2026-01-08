@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  # Service 1: Database
+  db:
+    image: postgres:14-alpine
+    container_name: grievance_db
+    restart: always
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=grievance_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    ports:
+      - "5432:5432"  # Maps container port to localhost
+
+  # Service 2: Redis (For Celery/Caching later)
+  redis:
+    image: redis:7-alpine
+    container_name: grievance_redis
+    restart: always
+    ports:
+      - "6379:6379"
+
+volumes:
+  postgres_data:
