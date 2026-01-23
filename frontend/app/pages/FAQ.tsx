@@ -10,26 +10,26 @@ const FAQItem: FC<FAQItemProps> = ({ question, answer }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
 
   return (
-    <div className="border-b border-gray-200 dark:border-gray-800">
+    <div className="bg-gray-50 dark:bg-[#23272b] rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800 mb-4">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="w-full py-6 flex items-center justify-between text-left focus:outline-none group"
+        className="w-full px-6 py-5 flex items-center justify-between text-left focus:outline-none group hover:bg-gray-100 dark:hover:bg-[#2a2f34] transition-colors"
       >
         <span
-          className={`text-lg font-bold ${
+          className={`text-lg font-bold transition-colors ${
             isOpen
-              ? "text-primary"
-              : "text-gray-900 dark:text-white"
-          } group-hover:text-primary transition-colors`}
+              ? "text-cyan-600 dark:text-cyan-400"
+              : "text-gray-900 dark:text-white group-hover:text-cyan-600"
+          }`}
         >
           {question}
         </span>
 
         <span
-          className={`material-symbols-outlined transform transition-transform duration-300 ${
+          className={`material-symbols-outlined transform transition-all duration-300 flex-shrink-0 ml-4 ${
             isOpen
-              ? "rotate-180 text-primary"
+              ? "rotate-180 text-cyan-600"
               : "text-gray-400"
           }`}
         >
@@ -37,17 +37,13 @@ const FAQItem: FC<FAQItemProps> = ({ question, answer }) => {
         </span>
       </button>
 
-      <div
-        className={`overflow-hidden transition-all duration-300 ease-in-out ${
-          isOpen
-            ? "max-h-96 opacity-100 mb-6"
-            : "max-h-0 opacity-0"
-        }`}
-      >
-        <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-          {answer}
-        </p>
-      </div>
+      {isOpen && (
+        <div className="px-6 pb-5 border-t border-gray-200 dark:border-gray-700">
+          <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+            {answer}
+          </p>
+        </div>
+      )}
     </div>
   );
 };
@@ -87,31 +83,31 @@ const FAQ: FC = () => {
   ];
 
   return (
-    <div className="bg-white dark:bg-[#17191c] min-h-screen py-12">
-      <div className="max-w-[800px] mx-auto px-6">
-        <div className="text-center mb-12">
-          <p className="text-primary font-bold uppercase tracking-wider text-sm mb-2">
+    <section className="bg-white dark:bg-background-dark min-h-screen py-16">
+      <div className="max-w-[800px] mx-auto px-6 lg:px-8">
+        <div className="text-center mb-16">
+          <p className="text-cyan-600 font-bold uppercase tracking-widest text-sm mb-3">
             Support
           </p>
-          <h2 className="text-3xl md:text-4xl font-black text-gray-900 dark:text-white mb-4">
+          <h1 className="text-4xl md:text-5xl font-black text-gray-900 dark:text-white mb-4">
             Frequently Asked Questions
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400">
+          </h1>
+          <p className="text-lg text-gray-600 dark:text-gray-400">
             Can't find the answer you're looking for? Reach out to our customer support team.
           </p>
         </div>
 
-        <div className="bg-surface-light dark:bg-[#1e2327] rounded-2xl p-8 border border-gray-100 dark:border-gray-800 shadow-sm">
-          {faqs.map((faq) => (
+        <div className="space-y-2">
+          {faqs.map((faq, index) => (
             <FAQItem
-              key={faq.question}
+              key={index}
               question={faq.question}
               answer={faq.answer}
             />
           ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 

@@ -1,60 +1,46 @@
 import type { FC } from "react";
 
-interface Department {
-  name: string;
-  icon: string;
-  location: string;
-}
-
 const Departments: FC = () => {
-  const allDepts: Department[] = [
-    { name: "Water Supply", icon: "water_drop", location: "Block A" },
-    { name: "Roads & Transport", icon: "add_road", location: "Block B" },
-    { name: "Sanitation", icon: "delete", location: "Block C" },
-    { name: "Electricity", icon: "bolt", location: "Block A" },
-    { name: "Health", icon: "medical_services", location: "Block D" },
-    { name: "Police", icon: "local_police", location: "Main HQ" },
-    { name: "Education", icon: "school", location: "Block E" },
-    { name: "Fire Safety", icon: "local_fire_department", location: "Block F" },
+  const departments = [
+    { title: "Water Supply", icon: "water_drop", location: "Block A" },
+    { title: "Roads & Transport", icon: "add_road", location: "Block B" },
+    { title: "Sanitation", icon: "delete", location: "Block C" },
+    { title: "Electricity", icon: "bolt", location: "Block A" },
+    { title: "Health", icon: "medical_services", location: "Block D" },
+    { title: "Police", icon: "local_police", location: "Main HQ" },
+    { title: "Education", icon: "school", location: "Block E" },
+    { title: "Fire Safety", icon: "local_fire_department", location: "Block F" },
   ];
 
   return (
-    <div className="max-w-[1280px] mx-auto px-6 lg:px-8 py-12">
-      <h2 className="text-3xl font-bold mb-2 text-gray-900 dark:text-white">
-        Department Directory
-      </h2>
-      <p className="text-gray-500 mb-8">
-        Find contact details and locations for all municipal departments.
-      </p>
+    <section className="bg-white py-20 px-6 lg:px-8">
+      <div className="max-w-[1280px] mx-auto">
+        <div className="mb-12">
+          <h1 className="text-5xl font-black text-gray-900 mb-4">Department Directory</h1>
+          <p className="text-lg text-gray-600">Find contact details and locations for all municipal departments.</p>
+        </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {allDepts.map((dept, index) => (
-          <div
-            key={index}
-            className="flex items-center gap-4 bg-white dark:bg-[#1e2327] p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm hover:border-primary/50 transition-colors cursor-pointer"
-          >
-            <div className="size-12 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-              <span className="material-symbols-outlined">
-                {dept.icon}
-              </span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {departments.map((dept) => (
+            <div
+              key={dept.title}
+              className="bg-gray-50 rounded-2xl p-6 hover:shadow-lg transition-all cursor-pointer border border-gray-100 group"
+            >
+              <div className="flex items-center gap-4 mb-4">
+                <div className="w-16 h-16 rounded-full bg-cyan-50 flex items-center justify-center text-cyan-600 text-2xl group-hover:bg-cyan-500 group-hover:text-white transition-colors flex-shrink-0">
+                  <span className="material-symbols-outlined text-3xl">{dept.icon}</span>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-base font-bold text-gray-900 leading-tight">{dept.title}</h3>
+                  <p className="text-sm text-gray-600">{dept.location}</p>
+                </div>
+              </div>
+              <span className="material-symbols-outlined text-gray-400 group-hover:text-cyan-500 transition-colors float-right">arrow_forward</span>
             </div>
-
-            <div>
-              <h3 className="font-bold text-gray-900 dark:text-white">
-                {dept.name}
-              </h3>
-              <p className="text-sm text-gray-500">
-                {dept.location}
-              </p>
-            </div>
-
-            <span className="material-symbols-outlined ml-auto text-gray-300">
-              chevron_right
-            </span>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
-    </div>
+    </section>
   );
 };
 
