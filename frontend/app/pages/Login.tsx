@@ -32,7 +32,7 @@ const Login: FC = () => {
 
           <button
             type="submit"
-            className="w-full bg-primary hover:bg-primary-dark text-white font-bold py-3 rounded-lg mt-4"
+            className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold py-3 rounded-lg mt-6 transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-105 active:scale-95"
           >
             Sign In
           </button>
