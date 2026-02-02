@@ -6,8 +6,10 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+import { Provider } from "urql";
 
 import type { Route } from "./+types/root";
+import { urqlClient } from "./lib/urqlClient";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -37,7 +39,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        {children}
+        <Provider value={urqlClient}>
+          {children}
+        </Provider>
         <ScrollRestoration />
         <Scripts />
       </body>

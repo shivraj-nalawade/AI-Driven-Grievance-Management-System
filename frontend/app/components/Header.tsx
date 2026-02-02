@@ -71,12 +71,10 @@ const Header: FC = () => {
 
             <Link
               to="/login"
-              className="bg-primary hover:bg-primary-dark text-white text-sm font-bold px-5 h-10 rounded-lg transition-colors shadow-sm shadow-primary/20 flex items-center gap-2"
+              className="inline-flex items-center gap-2 text-sm font-semibold px-4 h-10 rounded-lg transition-all duration-150 shadow-sm bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white"
             >
-              <span className="material-symbols-outlined text-[20px]">
-                login
-              </span>
-              <span className="hidden sm:inline">Login</span>
+              <span className="material-symbols-outlined text-[20px]">login</span>
+              <span className="sm:inline">Login</span>
             </Link>
           </div>
         </div>

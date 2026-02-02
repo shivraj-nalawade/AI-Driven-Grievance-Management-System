@@ -5,5 +5,7 @@ export default [
     index("routes/home.tsx"),
     route("departments", "pages/Departments.tsx"),
     route("faq", "pages/FAQ.tsx"),
+    route("officer", "pages/OfficerDashboard.tsx"),
   ]),
+  route("*", "pages/NotFound.tsx"),
 ] satisfies RouteConfig;
