@@ -54,35 +54,35 @@ const Home: FC = () => {
       </div>
 
       {/* Hero Section */}
-      <section className="bg-white py-20 px-6 lg:px-8">
+      <section className="bg-white py-24 px-6 lg:px-8">
         <div className="max-w-[1280px] mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
             {/* Left Content */}
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-50 text-blue-700 text-xs font-bold uppercase tracking-wider rounded-full border border-blue-200 mb-6">
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 text-xs font-bold uppercase tracking-wider rounded-full border border-blue-200 mb-8">
                 <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
                 Live Citizen Services
               </div>
 
-              <h1 className="text-5xl font-black text-gray-900 mb-4 leading-tight">
+              <h1 className="text-6xl font-black text-slate-900 mb-6 leading-tight">
                 Citizen Grievance
                 <br />
                 <span className="text-cyan-500">Redressal Portal</span>
               </h1>
 
-              <p className="text-gray-700 text-lg mb-8 leading-relaxed">
+              <p className="text-slate-600 text-lg mb-10 leading-relaxed max-w-lg">
                 Efficient, Transparent, and Accountable Public Service. Report issues directly to the concerned department and track real-time progress.
               </p>
 
-              <div className="flex gap-4">
+              <div className="flex flex-col sm:flex-row gap-4">
                 <Link
                   to="/lodge"
-                  className="inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-600 text-white font-bold px-8 py-4 rounded-xl transition-all"
+                  className="inline-flex items-center justify-center gap-2 bg-cyan-500 hover:bg-cyan-600 text-white font-bold px-8 py-4 rounded-xl transition-all shadow-md hover:shadow-lg"
                 >
-                  <span className="material-symbols-outlined">edit_square</span>
+                  <span className="material-symbols-outlined">edit</span>
                   Lodge New Grievance
                 </Link>
-                <button className="inline-flex items-center gap-2 bg-white border-2 border-gray-300 text-gray-900 font-bold px-8 py-4 rounded-xl hover:border-gray-400 transition-all">
+                <button className="inline-flex items-center justify-center gap-2 bg-white border-2 border-slate-300 text-slate-900 font-bold px-8 py-4 rounded-xl hover:border-slate-400 hover:bg-slate-50 transition-all">
                   <span className="material-symbols-outlined">track_changes</span>
                   Track Your Status
                 </button>
@@ -90,7 +90,7 @@ const Home: FC = () => {
             </div>
 
             {/* Right Image */}
-            <div className="hidden lg:flex lg:justify-end h-96">
+            <div className="hidden lg:flex lg:justify-end">
               <style>{`
                 @keyframes cityPulse {
                   0%, 100% { opacity: 1; }
@@ -103,7 +103,7 @@ const Home: FC = () => {
                 .building-4 { animation-delay: 0.9s; }
                 .building-5 { animation-delay: 1.2s; }
               `}</style>
-              <div className="bg-gradient-to-b from-teal-950 via-teal-900 to-teal-800 rounded-3xl p-10 text-white relative overflow-hidden w-full h-full flex items-end justify-center pb-8">
+              <div className="bg-gradient-to-b from-teal-950 via-teal-900 to-teal-800 rounded-3xl p-12 text-white relative overflow-hidden w-full max-w-md aspect-square flex items-end justify-center pb-8 shadow-2xl">
                 <svg viewBox="0 0 600 500" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice">
                   <defs>
                     <linearGradient id="buildGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -195,8 +195,8 @@ const Home: FC = () => {
                 </svg>
                 
                 <div className="text-center relative z-10">
-                  <h3 className="text-3xl font-bold mb-1">Connecting Citizens</h3>
-                  <p className="text-teal-100 text-sm">Building a better community together.</p>
+                  <h3 className="text-4xl font-bold mb-2">Connecting Citizens</h3>
+                  <p className="text-teal-100 text-base">Building a better community together.</p>
                 </div>
               </div>
             </div>
@@ -205,15 +205,15 @@ const Home: FC = () => {
       </section>
 
       {/* Stats Section */}
-      <section className="bg-gray-50 py-16 px-6 lg:px-8 border-t border-gray-200">
+      <section className="bg-slate-50 py-16 px-6 lg:px-8 border-t border-slate-200">
         <div className="max-w-[1280px] mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
             {stats.map((stat) => (
-              <div key={stat.label} className="text-center">
-                <div className={`text-4xl md:text-5xl font-black ${stat.color} mb-2`}>
+              <div key={stat.label} className="text-center py-4">
+                <div className={`text-5xl md:text-6xl font-black ${stat.color} mb-3`}>
                   {stat.value}
                 </div>
-                <div className="text-gray-600 text-base font-medium">{stat.label}</div>
+                <div className="text-slate-600 text-lg font-semibold">{stat.label}</div>
               </div>
             ))}
           </div>
@@ -223,12 +223,12 @@ const Home: FC = () => {
       {/* Department Services Section */}
       <section className="bg-white py-20 px-6 lg:px-8">
         <div className="max-w-[1280px] mx-auto">
-          <div className="flex justify-between items-start mb-12">
+          <div className="flex flex-col lg:flex-row justify-between items-start gap-8 mb-16">
             <div>
-              <h2 className="text-4xl font-black text-gray-900 mb-2">Department Services</h2>
-              <p className="text-lg text-gray-600">Select a department to view services or lodge a complaint.</p>
+              <h2 className="text-5xl font-black text-slate-900 mb-4">Department Services</h2>
+              <p className="text-lg text-slate-600 max-w-xl">Select a department to view services or lodge a complaint.</p>
             </div>
-            <Link to="/departments" className="text-cyan-500 font-bold text-lg hover:text-cyan-600 flex items-center gap-2">
+            <Link to="/departments" className="text-cyan-500 font-bold text-base hover:text-cyan-600 flex items-center gap-2 whitespace-nowrap px-4 py-2 rounded-lg hover:bg-cyan-50 transition-colors">
               View All Departments
               <span className="material-symbols-outlined">arrow_forward</span>
             </Link>
@@ -236,15 +236,15 @@ const Home: FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {services.map((service) => (
-              <div key={service.title} className="bg-gray-50 rounded-2xl p-6 hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer border border-gray-100 group">
+              <div key={service.title} className="bg-slate-50 rounded-2xl p-6 hover:shadow-lg transition-all hover:-translate-y-1 cursor-pointer border border-slate-200 group">
                 <div className="flex items-start justify-between mb-4">
-                  <div className="w-14 h-14 rounded-full bg-cyan-50 flex items-center justify-center text-cyan-600 group-hover:bg-cyan-500 group-hover:text-white transition-colors">
-                    <span className="material-symbols-outlined text-2xl">{service.icon}</span>
+                  <div className="w-14 h-14 rounded-lg bg-cyan-50 flex items-center justify-center text-cyan-500 group-hover:bg-cyan-500 group-hover:text-white transition-colors">
+                    <span className="material-symbols-outlined text-3xl">{service.icon}</span>
                   </div>
-                  <span className="material-symbols-outlined text-gray-400 group-hover:text-cyan-500 transition-colors">arrow_outward</span>
+                  <span className="material-symbols-outlined text-slate-400 group-hover:text-cyan-500 transition-colors">arrow_outward</span>
                 </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-2">{service.title}</h3>
-                <p className="text-sm text-gray-600">{service.desc}</p>
+                <h3 className="text-lg font-bold text-slate-900 mb-2">{service.title}</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">{service.desc}</p>
               </div>
             ))}
           </div>
