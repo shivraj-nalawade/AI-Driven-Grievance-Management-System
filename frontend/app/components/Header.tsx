@@ -33,16 +33,37 @@ const Header: FC = () => {
               Home
             </Link>
             <Link
-              to="/departments"
+              to="/admin"
+              className="px-3 py-1.5 text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-blue-700 rounded-md hover:from-blue-700 hover:to-blue-800 transition-all flex items-center gap-2"
+            >
+              <span className="material-symbols-outlined text-[18px]">
+                admin_panel_settings
+              </span>
+              Admin Control Center
+            </Link>
+            <Link
+              to="/department-management"
               className="text-sm font-medium text-gray-600 hover:text-primary transition-colors dark:text-gray-300"
             >
               Departments
+            </Link>
+            <Link
+              to="/user-management"
+              className="text-sm font-medium text-gray-600 hover:text-primary transition-colors dark:text-gray-300"
+            >
+              Users
             </Link>
             <Link
               to="/faq"
               className="text-sm font-medium text-gray-600 hover:text-primary transition-colors dark:text-gray-300"
             >
               FAQ
+            </Link>
+            <Link
+              to="/officer"
+              className="text-sm font-medium text-gray-600 hover:text-primary transition-colors dark:text-gray-300"
+            >
+              Officer
             </Link>
           </nav>
 
