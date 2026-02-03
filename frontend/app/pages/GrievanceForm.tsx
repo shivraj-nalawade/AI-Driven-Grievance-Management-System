@@ -406,18 +406,18 @@ const GrievanceForm: React.FC = () => {
                 {/* Description */}
                 <div className="md:col-span-2">
                   <label htmlFor="description" className="block text-sm font-semibold text-slate-700 mb-2">Detailed Description</label>
-                  <div className="relative">
-                    <textarea
-                      id="description"
-                      placeholder="Please describe the issue in detail..."
-                      rows={5}
-                      value={formData.description}
-                      onChange={handleInputChange}
-                      className="w-full rounded-lg border border-slate-300 bg-white text-slate-900 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 px-4 py-3 resize-none"
-                    />
-                    <div className="absolute bottom-3 right-3 text-xs text-slate-400 font-medium bg-white/80 px-2 py-1 rounded">
-                      <span className="text-cyan-500 font-bold">{formData.description.length}</span> / 1000
-                    </div>
+                  <textarea
+                    id="description"
+                    name="description"
+                    placeholder="Please describe the issue in detail..."
+                    rows={5}
+                    value={formData.description}
+                    onChange={handleInputChange}
+                    maxLength={1000}
+                    className="w-full rounded-lg border border-slate-300 bg-white text-slate-900 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 px-4 py-3 resize-none"
+                  />
+                  <div className="text-xs text-slate-400 font-medium bg-white/80 px-2 py-1 rounded mt-2 inline-block">
+                    <span className="text-cyan-500 font-bold">{formData.description.length}</span> / 1000
                   </div>
                 </div>
               </div>
@@ -676,33 +676,28 @@ const GrievanceForm: React.FC = () => {
       {currentStep !== 'success' && (
         <footer className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-4 z-50 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
           <div className="max-w-5xl mx-auto flex items-center justify-between">
-            <button className="px-6 py-2.5 rounded-lg border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2">
+            <button 
+              className="px-6 py-2.5 rounded-lg font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 transition-colors shadow-sm"
+            >
               Save Draft
             </button>
             <div className="flex items-center gap-3">
               {(currentStep === 'details' || currentStep === 'review') && (
                 <button
                   onClick={handleBack}
-                  className="hidden sm:block px-6 py-2.5 rounded-lg text-slate-600 font-bold hover:text-slate-900 transition-colors"
+                  className="hidden sm:inline-flex px-6 py-2.5 rounded-lg font-bold text-slate-600 hover:text-slate-900 bg-transparent hover:bg-slate-50 transition-colors"
                 >
                   Back
                 </button>
               )}
               <button
                 onClick={handleNext}
-                className="flex items-center gap-2 bg-cyan-500 hover:bg-cyan-600 text-white px-8 py-2.5 rounded-lg font-bold shadow-md shadow-cyan-500/30 transition-all"
+                className="px-8 py-2.5 rounded-lg font-bold text-white bg-cyan-500 hover:bg-cyan-600 transition-colors shadow-md shadow-cyan-500/30 flex items-center gap-2"
               >
-                {currentStep === 'review' ? (
-                  <>
-                    <span>Submit Grievance</span>
-                    <span className="material-symbols-outlined text-lg">send</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Next</span>
-                    <span className="material-symbols-outlined text-lg">arrow_forward</span>
-                  </>
-                )}
+                <span>{currentStep === 'review' ? 'Submit Grievance' : 'Next'}</span>
+                <span className="material-symbols-outlined text-lg">
+                  {currentStep === 'review' ? 'send' : 'arrow_forward'}
+                </span>
               </button>
             </div>
           </div>
