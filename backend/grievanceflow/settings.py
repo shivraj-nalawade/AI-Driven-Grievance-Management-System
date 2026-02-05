@@ -15,6 +15,9 @@ from dotenv import load_dotenv
 from decouple import config
 import os
 
+# Load environment variables
+load_dotenv()
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -41,7 +44,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     
-    # Third party
+    # Third party - NO 'django_graphql_jwt' here!
     'graphene_django',
     'corsheaders',
     
@@ -58,6 +61,12 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+# CORRECT: Use 'graphql_jwt' (not 'django_graphql_jwt')
+AUTHENTICATION_BACKENDS = [
+    'graphql_jwt.backends.JSONWebTokenBackend',
+    'django.contrib.auth.backends.ModelBackend',
 ]
 
 ROOT_URLCONF = 'grievanceflow.urls'
@@ -99,13 +108,16 @@ DATABASES = {
         'USER': config('DB_USER', default='postgres'),
         'PASSWORD': config('DB_PASSWORD', default='postgres'), # Matches your docker/env
         'HOST': config('DB_HOST', default='localhost'),
-        'PORT': config('DB_PORT', default='5432'),
+        'PORT': config('DB_PORT', default='5433'),
     }
 }
 
-# GraphQL Settings
+# CORRECT GraphQL Settings - Use 'graphql_jwt' (not 'django_graphql_jwt')
 GRAPHENE = {
-    "SCHEMA": "core.schema.schema",
+    'SCHEMA': 'core.schema.schema',  # Changed from 'myschema.schema'
+    'MIDDLEWARE': [
+        'graphql_jwt.middleware.JSONWebTokenMiddleware',
+    ],
 }
 
 # Password validation

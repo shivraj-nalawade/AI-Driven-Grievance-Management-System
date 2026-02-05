@@ -1,0 +1,138 @@
+[
+  {
+    "model": "core.department",
+    "pk": 1,
+    "fields": {
+      "name": "Water Supply",
+      "slug": "water-supply",
+      "short_description": "Report leakage, low pressure, contamination, or billing issues.",
+      "description": "Responsible for water supply, quality monitoring, and maintenance of water infrastructure.",
+      "icon": "fa-water",
+      "color": "blue",
+      "default_resolution_days": 7,
+      "contact_phone": "1800-11-2233",
+      "contact_email": "water@municipal.gov.in",
+      "is_active": true,
+      "display_order": 1
+    }
+  },
+  {
+    "model": "core.department",
+    "pk": 2,
+    "fields": {
+      "name": "Roads & Transport",
+      "slug": "roads-transport",
+      "short_description": "Potholes, damaged signage, street light repair, and encroachments.",
+      "description": "Maintenance of roads, traffic management, and public transport facilities.",
+      "icon": "fa-road",
+      "color": "orange",
+      "default_resolution_days": 14,
+      "contact_phone": "1800-11-2234",
+      "contact_email": "roads@municipal.gov.in",
+      "is_active": true,
+      "display_order": 2
+    }
+  },
+  {
+    "model": "core.department",
+    "pk": 3,
+    "fields": {
+      "name": "Sanitation & Waste",
+      "slug": "sanitation-waste",
+      "short_description": "Garbage collection, dead animal removal, clogged drains, public cleanliness.",
+      "description": "Garbage collection, waste management, and public sanitation facilities.",
+      "icon": "fa-trash-alt",
+      "color": "green",
+      "default_resolution_days": 3,
+      "contact_phone": "1800-11-2235",
+      "contact_email": "sanitation@municipal.gov.in",
+      "is_active": true,
+      "display_order": 3
+    }
+  },
+  {
+    "model": "core.department",
+    "pk": 4,
+    "fields": {
+      "name": "Electricity",
+      "slug": "electricity",
+      "short_description": "Power outages, faulty meters, dangerous wiring, voltage issues.",
+      "description": "Electricity distribution, maintenance of power lines, and billing services.",
+      "icon": "fa-bolt",
+      "color": "yellow",
+      "default_resolution_days": 5,
+      "contact_phone": "1800-11-2236",
+      "contact_email": "electricity@municipal.gov.in",
+      "is_active": true,
+      "display_order": 4
+    }
+  },
+  {
+    "model": "core.department",
+    "pk": 5,
+    "fields": {
+      "name": "Property Tax",
+      "slug": "property-tax",
+      "short_description": "Assessment errors, payment issues, mutation requests, receipts.",
+      "description": "Property tax assessment, collection, and related citizen services.",
+      "icon": "fa-file-invoice-dollar",
+      "color": "purple",
+      "default_resolution_days": 10,
+      "contact_phone": "1800-11-2237",
+      "contact_email": "propertytax@municipal.gov.in",
+      "is_active": true,
+      "display_order": 5
+    }
+  },
+  {
+    "model": "core.department",
+    "pk": 6,
+    "fields": {
+      "name": "Health Services",
+      "slug": "health-services",
+      "short_description": "Hospital complaints, birth/death certificates, immunization queries.",
+      "description": "Public health services, hospital administration, and health certificates.",
+      "icon": "fa-hospital",
+      "color": "red",
+      "default_resolution_days": 3,
+      "contact_phone": "1800-11-2238",
+      "contact_email": "health@municipal.gov.in",
+      "is_active": true,
+      "display_order": 6
+    }
+  },
+  {
+    "model": "core.department",
+    "pk": 7,
+    "fields": {
+      "name": "Police & Security",
+      "slug": "police-security",
+      "short_description": "Neighborhood watch, noise complaints, traffic violations, public safety.",
+      "description": "Local police services, traffic management, and public security.",
+      "icon": "fa-shield-alt",
+      "color": "indigo",
+      "default_resolution_days": 2,
+      "contact_phone": "100",
+      "contact_email": "police@municipal.gov.in",
+      "is_active": true,
+      "display_order": 7
+    }
+  },
+  {
+    "model": "core.department",
+    "pk": 8,
+    "fields": {
+      "name": "Civic Permits",
+      "slug": "civic-permits",
+      "short_description": "Building plan approvals, trade licenses, event permissions.",
+      "description": "Issuance of various permits, licenses, and approvals for civic activities.",
+      "icon": "fa-file-contract",
+      "color": "teal",
+      "default_resolution_days": 15,
+      "contact_phone": "1800-11-2239",
+      "contact_email": "permits@municipal.gov.in",
+      "is_active": true,
+      "display_order": 8
+    }
+  }
+]

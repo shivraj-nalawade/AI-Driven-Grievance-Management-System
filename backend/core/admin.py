@@ -1,13 +1,12 @@
 from django.contrib import admin
 from .models import (
     Department, Category, UserProfile, Grievance, 
-    GrievanceAttachment, StatusHistory, NotificationLog
+    GrievanceAttachment, StatusHistory, NotificationLog, DepartmentService
 )
 
 # 1. Department
 @admin.register(Department)
 class DepartmentAdmin(admin.ModelAdmin):
-    # 'code' was removed from models, so we remove it here
     list_display = ('name', 'default_resolution_days', 'is_active')
     search_fields = ('name',)
 

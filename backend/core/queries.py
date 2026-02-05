@@ -16,12 +16,20 @@ class Query(graphene.ObjectType):
         mobile=graphene.String(required=True)
     )
     
+    # NEW: Department queries for homepage
+    active_departments = graphene.List(DepartmentType)
+    department_detail = graphene.Field(
+        DepartmentType,
+        slug=graphene.String(),
+        id=graphene.ID()
+    )
+    
     # Authenticated Queries
     my_grievances = graphene.Field(
         GrievancePage,
         status=graphene.String(),
-        category=graphene.ID(),  # Changed from category_id to category
-        page=graphene.Int(default_value=1)  # FIXED: use default_value, not default
+        category=graphene.ID(),
+        page=graphene.Int()  # ✅ Just graphene.Int()
     )
     
     grievance_detail = graphene.Field(
@@ -42,6 +50,20 @@ class Query(graphene.ObjectType):
             )
         except Grievance.DoesNotExist:
             return None
+    
+    # NEW: Resolver for active departments
+    def resolve_active_departments(self, info):
+        """Get all active departments for homepage (public)"""
+        return Department.objects.filter(is_active=True).order_by('display_order', 'name')
+    
+    # NEW: Resolver for department detail
+    def resolve_department_detail(self, info, slug=None, id=None):
+        """Get department by slug or ID (public)"""
+        if slug:
+            return Department.objects.filter(slug=slug, is_active=True).first()
+        elif id:
+            return Department.objects.filter(id=id, is_active=True).first()
+        return None
     
     def resolve_my_grievances(self, info, status=None, category=None, page=1):
         """Get grievances assigned to logged-in officer"""
