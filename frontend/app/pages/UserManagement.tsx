@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import Table from "../components/Table";
 import Modal from "../components/Modal";
 import FilterBar from "../components/FilterBar";
+import { useI18n } from "../lib/i18n";
 
 interface User {
   id: string;
@@ -14,6 +15,7 @@ interface User {
 }
 
 const UserManagement: React.FC = () => {
+  const { t } = useI18n();
   const [users, setUsers] = useState<User[]>([
     {
       id: "1",
@@ -58,12 +60,18 @@ const UserManagement: React.FC = () => {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    name: string;
+    email: string;
+    role: "admin" | "officer" | "citizen";
+    department: string;
+    status: "active" | "inactive" | "pending";
+  }>({
     name: "",
     email: "",
-    role: "citizen" as const,
+    role: "citizen",
     department: "",
-    status: "active" as const,
+    status: "active",
   });
 
   const filteredUsers = users.filter((user) => {
@@ -115,13 +123,21 @@ const UserManagement: React.FC = () => {
   };
 
   const handleDelete = (user: User) => {
-    if (confirm(`Delete user "${user.name}"?`)) {
+    if (confirm(t("userMgmt.deleteConfirm", { name: user.name }))) {
       setUsers(users.filter((u) => u.id !== user.id));
     }
   };
 
   const handleExport = () => {
-    const headers = ["User ID", "Name", "Email", "Role", "Department", "Status", "Created"];
+    const headers = [
+      t("common.idLabel"),
+      t("userMgmt.columns.name"),
+      t("userMgmt.columns.email"),
+      t("userMgmt.columns.role"),
+      t("userMgmt.columns.department"),
+      t("userMgmt.columns.status"),
+      t("userMgmt.columns.joined"),
+    ];
     const rows = filteredUsers.map((u) => [
       u.id,
       u.name,
@@ -170,34 +186,42 @@ const UserManagement: React.FC = () => {
   };
 
   const columns = [
-    { key: "name", label: "Name" },
-    { key: "email", label: "Email" },
+    { key: "name", label: t("userMgmt.columns.name") },
+    { key: "email", label: t("userMgmt.columns.email") },
     {
       key: "role",
-      label: "Role",
+      label: t("userMgmt.columns.role"),
       render: (role: string) => (
         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getRoleColor(role)}`}>
-          {role}
+          {role === "admin"
+            ? t("userMgmt.role.admin")
+            : role === "officer"
+              ? t("userMgmt.role.officer")
+              : t("userMgmt.role.citizen")}
         </span>
       ),
     },
-    { key: "department", label: "Department" },
+    { key: "department", label: t("userMgmt.columns.department") },
     {
       key: "status",
-      label: "Status",
+      label: t("userMgmt.columns.status"),
       render: (status: string) => (
         <span
           className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(
             status
           )}`}
         >
-          {status}
+          {status === "pending"
+            ? t("userMgmt.status.pending")
+            : status === "inactive"
+              ? t("userMgmt.status.inactive")
+              : t("userMgmt.status.active")}
         </span>
       ),
     },
     {
       key: "createdAt",
-      label: "Joined",
+      label: t("userMgmt.columns.joined"),
       render: (date: string) => new Date(date).toLocaleDateString(),
     },
   ];
@@ -216,16 +240,16 @@ const UserManagement: React.FC = () => {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
-              User Management
+              {t("userMgmt.title")}
             </h1>
-            <p className="text-gray-600">Manage system users and roles</p>
+            <p className="text-gray-600">{t("userMgmt.subtitle")}</p>
           </div>
           <button
             onClick={() => handleOpenModal()}
             className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
           >
             <span className="material-symbols-outlined">person_add</span>
-            Add User
+            {t("userMgmt.add")}
           </button>
         </div>
 
@@ -244,24 +268,24 @@ const UserManagement: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
             <p className="text-gray-600 text-sm font-medium mb-1">
-              Total Users
+              {t("userMgmt.total")}
             </p>
             <h3 className="text-3xl font-bold text-gray-900">{stats.total}</h3>
           </div>
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
-            <p className="text-gray-600 text-sm font-medium mb-1">Active</p>
+            <p className="text-gray-600 text-sm font-medium mb-1">{t("userMgmt.active")}</p>
             <h3 className="text-3xl font-bold text-green-600">
               {stats.active}
             </h3>
           </div>
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
-            <p className="text-gray-600 text-sm font-medium mb-1">Officers</p>
+            <p className="text-gray-600 text-sm font-medium mb-1">{t("userMgmt.officers")}</p>
             <h3 className="text-3xl font-bold text-blue-600">
               {stats.officers}
             </h3>
           </div>
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
-            <p className="text-gray-600 text-sm font-medium mb-1">Admins</p>
+            <p className="text-gray-600 text-sm font-medium mb-1">{t("userMgmt.admins")}</p>
             <h3 className="text-3xl font-bold text-red-600">{stats.admins}</h3>
           </div>
         </div>
@@ -270,16 +294,16 @@ const UserManagement: React.FC = () => {
         <Table
           columns={columns}
           data={filteredUsers}
-          emptyMessage="No users found"
+          emptyMessage={t("userMgmt.empty")}
           actions={[
             {
-              label: "Edit",
+              label: t("userMgmt.edit"),
               icon: "edit",
               onClick: (user) => handleOpenModal(user as User),
               variant: "primary",
             },
             {
-              label: "Delete",
+              label: t("userMgmt.delete"),
               icon: "delete",
               onClick: (user) => handleDelete(user as User),
               variant: "danger",
@@ -291,15 +315,15 @@ const UserManagement: React.FC = () => {
       {/* Modal */}
       <Modal
         isOpen={modalOpen}
-        title={isEditing ? "Edit User" : "Add New User"}
+        title={isEditing ? t("userMgmt.modal.editTitle") : t("userMgmt.modal.addTitle")}
         onClose={() => setModalOpen(false)}
         onConfirm={handleSave}
-        confirmText={isEditing ? "Update" : "Create"}
+        confirmText={isEditing ? t("userMgmt.modal.update") : t("userMgmt.modal.create")}
       >
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Full Name *
+              {t("userMgmt.form.fullName")}
             </label>
             <input
               type="text"
@@ -308,13 +332,13 @@ const UserManagement: React.FC = () => {
                 setFormData({ ...formData, name: e.target.value })
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="e.g., John Doe"
+              placeholder={t("userMgmt.form.namePlaceholder")}
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email *
+              {t("userMgmt.form.email")}
             </label>
             <input
               type="email"
@@ -323,13 +347,13 @@ const UserManagement: React.FC = () => {
                 setFormData({ ...formData, email: e.target.value })
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="john@example.com"
+              placeholder={t("userMgmt.form.emailPlaceholder")}
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Role *
+              {t("userMgmt.form.role")}
             </label>
             <select
               value={formData.role}
@@ -341,15 +365,15 @@ const UserManagement: React.FC = () => {
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="citizen">Citizen</option>
-              <option value="officer">Officer</option>
-              <option value="admin">Admin</option>
+              <option value="citizen">{t("userMgmt.role.citizen")}</option>
+              <option value="officer">{t("userMgmt.role.officer")}</option>
+              <option value="admin">{t("userMgmt.role.admin")}</option>
             </select>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Department
+              {t("userMgmt.form.department")}
             </label>
             <input
               type="text"
@@ -358,13 +382,13 @@ const UserManagement: React.FC = () => {
                 setFormData({ ...formData, department: e.target.value })
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="e.g., Water Supply"
+              placeholder={t("userMgmt.form.departmentPlaceholder")}
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Status *
+              {t("userMgmt.form.status")}
             </label>
             <select
               value={formData.status}
@@ -376,9 +400,9 @@ const UserManagement: React.FC = () => {
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="pending">Pending</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
+              <option value="pending">{t("userMgmt.status.pending")}</option>
+              <option value="active">{t("userMgmt.status.active")}</option>
+              <option value="inactive">{t("userMgmt.status.inactive")}</option>
             </select>
           </div>
         </div>

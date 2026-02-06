@@ -1,4 +1,5 @@
 import React from "react";
+import { useI18n } from "../lib/i18n";
 
 interface ModalProps {
   isOpen: boolean;
@@ -17,10 +18,13 @@ const Modal: React.FC<ModalProps> = ({
   children,
   onClose,
   onConfirm,
-  confirmText = "Confirm",
-  cancelText = "Cancel",
+  confirmText,
+  cancelText,
   isLoading = false,
 }) => {
+  const { t } = useI18n();
+  const resolvedConfirmText = confirmText ?? t("common.confirm");
+  const resolvedCancelText = cancelText ?? t("common.cancel");
   if (!isOpen) return null;
 
   return (
@@ -44,7 +48,7 @@ const Modal: React.FC<ModalProps> = ({
             disabled={isLoading}
             className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 disabled:bg-gray-100 disabled:cursor-not-allowed transition-colors"
           >
-            {cancelText}
+            {resolvedCancelText}
           </button>
           {onConfirm && (
             <button
@@ -52,7 +56,7 @@ const Modal: React.FC<ModalProps> = ({
               disabled={isLoading}
               className="flex-1 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
             >
-              {isLoading ? "Loading..." : confirmText}
+              {isLoading ? t("common.loading") : resolvedConfirmText}
             </button>
           )}
         </div>

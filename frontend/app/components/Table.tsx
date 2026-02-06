@@ -1,4 +1,5 @@
 import React from "react";
+import { useI18n } from "../lib/i18n";
 
 interface Column<T> {
   key: string;
@@ -25,14 +26,16 @@ const Table = <T extends Record<string, any>>({
   columns,
   data,
   loading = false,
-  emptyMessage = "No data available",
+  emptyMessage,
   onRowClick,
   actions = [],
 }: TableProps<T>) => {
+  const { t } = useI18n();
+  const resolvedEmptyMessage = emptyMessage ?? t("common.noData");
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="text-gray-500">Loading...</div>
+        <div className="text-gray-500">{t("common.loading")}</div>
       </div>
     );
   }
@@ -40,7 +43,7 @@ const Table = <T extends Record<string, any>>({
   if (data.length === 0) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="text-gray-500">{emptyMessage}</div>
+        <div className="text-gray-500">{resolvedEmptyMessage}</div>
       </div>
     );
   }
@@ -73,7 +76,7 @@ const Table = <T extends Record<string, any>>({
             ))}
             {actions.length > 0 && (
               <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                Actions
+                {t("common.actions")}
               </th>
             )}
           </tr>

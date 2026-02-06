@@ -1,4 +1,5 @@
 import React from "react";
+import { useI18n } from "../lib/i18n";
 
 interface FilterBarProps {
   dateFrom: string;
@@ -17,11 +18,12 @@ const FilterBar: React.FC<FilterBarProps> = ({
   onExport,
   loading = false,
 }) => {
+  const { t } = useI18n();
   return (
     <div className="bg-white rounded-lg p-4 shadow-sm border border-gray-100 flex flex-wrap gap-4 items-center justify-between">
       <div className="flex flex-wrap gap-4 items-center">
         <div className="flex items-center gap-2">
-          <label className="text-sm font-medium text-gray-700">From:</label>
+          <label className="text-sm font-medium text-gray-700">{t("common.from")}:</label>
           <input
             type="date"
             value={dateFrom}
@@ -31,7 +33,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="text-sm font-medium text-gray-700">To:</label>
+          <label className="text-sm font-medium text-gray-700">{t("common.to")}:</label>
           <input
             type="date"
             value={dateTo}
@@ -47,7 +49,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
           }}
           className="px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200 transition-colors"
         >
-          Clear
+          {t("common.clear")}
         </button>
       </div>
 
@@ -57,7 +59,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
         className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 disabled:bg-gray-400 transition-colors"
       >
         <span className="material-symbols-outlined text-lg">download</span>
-        Export CSV
+        {t("common.exportCsv")}
       </button>
     </div>
   );

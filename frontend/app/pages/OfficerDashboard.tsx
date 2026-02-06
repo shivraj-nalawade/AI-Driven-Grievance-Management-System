@@ -4,6 +4,7 @@ import ComplaintList from "../components/ComplaintList";
 import Pagination from "../components/Pagination";
 import { useQuery } from "urql";
 import { GRIEVANCES_QUERY } from "../lib/queries";
+import { useI18n } from "../lib/i18n";
 
 type Complaint = {
   id: string;
@@ -17,6 +18,7 @@ type Complaint = {
 const PAGE_SIZE = 10;
 
 const OfficerDashboard: React.FC = () => {
+  const { t } = useI18n();
   const [page, setPage] = useState(1);
 
   const [{ data, fetching, error }] = useQuery({
@@ -86,8 +88,8 @@ const OfficerDashboard: React.FC = () => {
   return (
     <div className="container mx-auto p-6">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold">Officer Dashboard</h1>
-        <div className="text-sm text-gray-600">Total complaints: <strong>{data?.grievances ? data.grievances.length : "..."}</strong></div>
+        <h1 className="text-2xl font-semibold">{t("officerDashboard.title")}</h1>
+        <div className="text-sm text-gray-600">{t("officerDashboard.totalComplaints")}: <strong>{data?.grievances ? data.grievances.length : "..."}</strong></div>
       </div>
 
       <Filters

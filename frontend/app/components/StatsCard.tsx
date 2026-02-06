@@ -1,4 +1,5 @@
 import React from "react";
+import { useI18n } from "../lib/i18n";
 
 interface StatsCardProps {
   title: string;
@@ -18,6 +19,7 @@ const StatsCard: React.FC<StatsCardProps> = ({
   trend,
   bgColor = "bg-blue-50",
 }) => {
+  const { t } = useI18n();
   return (
     <div className={`${bgColor} rounded-lg p-6 shadow-sm border border-gray-100`}>
       <div className="flex items-start justify-between">
@@ -26,7 +28,7 @@ const StatsCard: React.FC<StatsCardProps> = ({
           <h3 className="text-3xl font-bold text-gray-900">{value}</h3>
           {trend && (
             <div className={`mt-2 text-sm font-medium ${trend.isPositive ? "text-green-600" : "text-red-600"}`}>
-              {trend.isPositive ? "↑" : "↓"} {Math.abs(trend.value)}% from last period
+              {trend.isPositive ? "↑" : "↓"} {t("stats.trend", { value: Math.abs(trend.value) })}
             </div>
           )}
         </div>

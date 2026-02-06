@@ -4,6 +4,7 @@ import ChartComponent from "../components/ChartComponent";
 import FilterBar from "../components/FilterBar";
 import { useQuery } from "urql";
 import { GRIEVANCES_QUERY } from "../lib/queries";
+import { useI18n } from "../lib/i18n";
 
 interface Grievance {
   id: string;
@@ -12,6 +13,7 @@ interface Grievance {
 }
 
 const AdminDashboard: React.FC = () => {
+  const { t } = useI18n();
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
 
@@ -47,26 +49,26 @@ const AdminDashboard: React.FC = () => {
 
   // Status distribution data
   const statusChart = [
-    { label: "Open", value: stats.open },
-    { label: "In Progress", value: stats.inProgress },
-    { label: "Resolved", value: stats.resolved },
+    { label: t("adminDashboard.stats.open"), value: stats.open },
+    { label: t("adminDashboard.stats.inProgress"), value: stats.inProgress },
+    { label: t("adminDashboard.stats.resolved"), value: stats.resolved },
   ];
 
   // Monthly trend (mock data - would be from backend)
   const monthlyTrend = [
-    { label: "Jan", value: 45 },
-    { label: "Feb", value: 52 },
-    { label: "Mar", value: 48 },
-    { label: "Apr", value: 61 },
-    { label: "May", value: 55 },
-    { label: "Jun", value: stats.total },
+    { label: t("adminDashboard.month.jan"), value: 45 },
+    { label: t("adminDashboard.month.feb"), value: 52 },
+    { label: t("adminDashboard.month.mar"), value: 48 },
+    { label: t("adminDashboard.month.apr"), value: 61 },
+    { label: t("adminDashboard.month.may"), value: 55 },
+    { label: t("adminDashboard.month.jun"), value: stats.total },
   ];
 
   const handleExport = () => {
     const headers = [
-      "ID",
-      "Status",
-      "Created At",
+      t("adminDashboard.csv.id"),
+      t("adminDashboard.csv.status"),
+      t("adminDashboard.csv.createdAt"),
     ];
     const rows = filteredGrievances.map((g) => [
       g.id,
@@ -92,10 +94,10 @@ const AdminDashboard: React.FC = () => {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            Admin Dashboard
+            {t("adminDashboard.title")}
           </h1>
           <p className="text-gray-600">
-            Monitor grievance management system performance
+            {t("adminDashboard.subtitle")}
           </p>
         </div>
 
@@ -114,28 +116,28 @@ const AdminDashboard: React.FC = () => {
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <StatsCard
-            title="Total Grievances"
+            title={t("adminDashboard.stats.total")}
             value={stats.total}
             icon="description"
             bgColor="bg-blue-50"
             trend={{ value: 12, isPositive: true }}
           />
           <StatsCard
-            title="Open"
+            title={t("adminDashboard.stats.open")}
             value={stats.open}
             icon="flag"
             bgColor="bg-red-50"
             trend={{ value: 5, isPositive: false }}
           />
           <StatsCard
-            title="In Progress"
+            title={t("adminDashboard.stats.inProgress")}
             value={stats.inProgress}
             icon="schedule"
             bgColor="bg-yellow-50"
             trend={{ value: 8, isPositive: true }}
           />
           <StatsCard
-            title="Resolved"
+            title={t("adminDashboard.stats.resolved")}
             value={stats.resolved}
             icon="check_circle"
             bgColor="bg-green-50"
@@ -146,12 +148,12 @@ const AdminDashboard: React.FC = () => {
         {/* Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <ChartComponent
-            title="Status Distribution"
+            title={t("adminDashboard.chart.statusDistribution")}
             data={statusChart}
             type="bar"
           />
           <ChartComponent
-            title="Monthly Trend"
+            title={t("adminDashboard.chart.monthlyTrend")}
             data={monthlyTrend}
             type="line"
           />

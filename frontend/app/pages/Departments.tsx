@@ -1,23 +1,25 @@
 import type { FC } from "react";
+import { useI18n } from "../lib/i18n";
 
 const Departments: FC = () => {
+  const { t } = useI18n();
   const departments = [
-    { title: "Water Supply", icon: "water_drop", location: "Block A" },
-    { title: "Roads & Transport", icon: "add_road", location: "Block B" },
-    { title: "Sanitation", icon: "delete", location: "Block C" },
-    { title: "Electricity", icon: "bolt", location: "Block A" },
-    { title: "Health", icon: "medical_services", location: "Block D" },
-    { title: "Police", icon: "local_police", location: "Main HQ" },
-    { title: "Education", icon: "school", location: "Block E" },
-    { title: "Fire Safety", icon: "local_fire_department", location: "Block F" },
+    { title: t("departments.water"), icon: "water_drop", location: t("departments.blockA") },
+    { title: t("departments.roads"), icon: "add_road", location: t("departments.blockB") },
+    { title: t("departments.sanitation"), icon: "delete", location: t("departments.blockC") },
+    { title: t("departments.electricity"), icon: "bolt", location: t("departments.blockA") },
+    { title: t("departments.health"), icon: "medical_services", location: t("departments.blockD") },
+    { title: t("departments.police"), icon: "local_police", location: t("departments.mainHq") },
+    { title: t("departments.education"), icon: "school", location: t("departments.blockE") },
+    { title: t("departments.fire"), icon: "local_fire_department", location: t("departments.blockF") },
   ];
 
   return (
     <section className="bg-white py-20 px-6 lg:px-8">
       <div className="max-w-[1280px] mx-auto">
         <div className="mb-12">
-          <h1 className="text-5xl font-black text-gray-900 mb-4">Department Directory</h1>
-          <p className="text-lg text-gray-600">Find contact details and locations for all municipal departments.</p>
+          <h1 className="text-5xl font-black text-gray-900 mb-4">{t("departments.title")}</h1>
+          <p className="text-lg text-gray-600">{t("departments.subtitle")}</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

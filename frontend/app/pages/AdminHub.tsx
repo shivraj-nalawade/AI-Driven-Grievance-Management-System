@@ -1,32 +1,34 @@
 import React from "react";
 import { Link } from "react-router";
+import { useI18n } from "../lib/i18n";
 
 const AdminHub: React.FC = () => {
+  const { t } = useI18n();
   const sections = [
     {
-      title: "Admin Dashboard",
-      description: "Monitor system performance, view statistics and trends",
+      title: t("admin.section.dashboard"),
+      description: t("admin.section.dashboardDesc"),
       icon: "dashboard",
       link: "/admin-dashboard",
       color: "from-blue-600 to-blue-700",
     },
     {
-      title: "Department Management",
-      description: "Manage departments, heads, and contact information",
+      title: t("admin.section.department"),
+      description: t("admin.section.departmentDesc"),
       icon: "business",
       link: "/department-management",
       color: "from-purple-600 to-purple-700",
     },
     {
-      title: "User Management",
-      description: "Manage users, roles, and access permissions",
+      title: t("admin.section.users"),
+      description: t("admin.section.usersDesc"),
       icon: "group",
       link: "/user-management",
       color: "from-green-600 to-green-700",
     },
     {
-      title: "Officer Dashboard",
-      description: "View and manage citizen grievances",
+      title: t("admin.section.officer"),
+      description: t("admin.section.officerDesc"),
       icon: "checklist",
       link: "/officer",
       color: "from-orange-600 to-orange-700",
@@ -40,13 +42,13 @@ const AdminHub: React.FC = () => {
         <div className="container mx-auto px-4">
           <div className="flex items-center gap-4 mb-4">
             <div className="p-3 bg-white/20 rounded-lg">
-              <span className="material-symbols-outlined text-4xl">
+              <span className="material-symbols-outlined text-4xl" aria-hidden="true">
                 admin_panel_settings
               </span>
             </div>
             <div>
-              <h1 className="text-4xl font-bold">Admin Control Center</h1>
-              <p className="text-blue-100 mt-1">Grievance Management System</p>
+              <h1 className="text-4xl font-bold">{t("admin.title")}</h1>
+              <p className="text-blue-100 mt-1">{t("admin.subtitle")}</p>
             </div>
           </div>
         </div>
@@ -57,30 +59,29 @@ const AdminHub: React.FC = () => {
         {/* Welcome Card */}
         <div className="bg-white rounded-lg shadow-md p-8 mb-12 border-l-4 border-blue-600">
           <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            Welcome to Admin Hub
+            {t("admin.welcomeTitle")}
           </h2>
           <p className="text-gray-600 mb-4">
-            Access all administration tools from this central hub. Manage your system,
-            departments, users, and monitor grievances efficiently.
+            {t("admin.welcomeText")}
           </p>
-          <div className="flex gap-4">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-4">
             <div className="flex items-center gap-2 text-sm text-gray-700">
-              <span className="material-symbols-outlined text-green-600">
+              <span className="material-symbols-outlined text-green-600" aria-hidden="true">
                 check_circle
               </span>
-              Real-time Analytics
+              {t("admin.feature.analytics")}
             </div>
             <div className="flex items-center gap-2 text-sm text-gray-700">
-              <span className="material-symbols-outlined text-green-600">
+              <span className="material-symbols-outlined text-green-600" aria-hidden="true">
                 check_circle
               </span>
-              Complete CRUD Operations
+              {t("admin.feature.crud")}
             </div>
             <div className="flex items-center gap-2 text-sm text-gray-700">
-              <span className="material-symbols-outlined text-green-600">
+              <span className="material-symbols-outlined text-green-600" aria-hidden="true">
                 check_circle
               </span>
-              Data Export
+              {t("admin.feature.export")}
             </div>
           </div>
         </div>
@@ -91,7 +92,8 @@ const AdminHub: React.FC = () => {
             <Link
               key={index}
               to={section.link}
-              className="group"
+              className="group focus-visible-ring rounded-lg"
+              aria-label={section.title}
             >
               <div className="bg-white rounded-lg shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden h-full hover:-translate-y-1">
                 {/* Card Header with Icon */}
@@ -101,7 +103,7 @@ const AdminHub: React.FC = () => {
                   <div>
                     <h3 className="text-xl font-bold">{section.title}</h3>
                   </div>
-                  <span className="material-symbols-outlined text-5xl opacity-20">
+                  <span className="material-symbols-outlined text-5xl opacity-20" aria-hidden="true">
                     {section.icon}
                   </span>
                 </div>
@@ -110,8 +112,8 @@ const AdminHub: React.FC = () => {
                 <div className="p-6">
                   <p className="text-gray-600 mb-4">{section.description}</p>
                   <div className="flex items-center gap-2 text-sm font-medium text-blue-600 group-hover:text-blue-700">
-                    <span>Access Now</span>
-                    <span className="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">
+                    <span>{t("admin.access")}</span>
+                    <span className="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform" aria-hidden="true">
                       arrow_forward
                     </span>
                   </div>
@@ -123,22 +125,22 @@ const AdminHub: React.FC = () => {
 
         {/* Quick Stats */}
         <div className="bg-white rounded-lg shadow-md p-8">
-          <h3 className="text-xl font-bold text-gray-900 mb-6">Quick Stats</h3>
+          <h3 className="text-xl font-bold text-gray-900 mb-6">{t("admin.quickStats")}</h3>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="border-l-4 border-blue-600 pl-4">
-              <p className="text-gray-600 text-sm">Total Grievances</p>
+              <p className="text-gray-600 text-sm">{t("admin.total")}</p>
               <p className="text-3xl font-bold text-gray-900">1,245</p>
             </div>
             <div className="border-l-4 border-green-600 pl-4">
-              <p className="text-gray-600 text-sm">Resolved</p>
+              <p className="text-gray-600 text-sm">{t("admin.resolved")}</p>
               <p className="text-3xl font-bold text-gray-900">892</p>
             </div>
             <div className="border-l-4 border-yellow-600 pl-4">
-              <p className="text-gray-600 text-sm">In Progress</p>
+              <p className="text-gray-600 text-sm">{t("admin.progress")}</p>
               <p className="text-3xl font-bold text-gray-900">245</p>
             </div>
             <div className="border-l-4 border-red-600 pl-4">
-              <p className="text-gray-600 text-sm">Pending</p>
+              <p className="text-gray-600 text-sm">{t("admin.pending")}</p>
               <p className="text-3xl font-bold text-gray-900">108</p>
             </div>
           </div>
@@ -148,7 +150,7 @@ const AdminHub: React.FC = () => {
       {/* Footer */}
       <div className="bg-gray-100 border-t border-gray-200 mt-12">
         <div className="container mx-auto px-4 py-6 text-center text-gray-600">
-          <p>Grievance Management System v2.0 | All Rights Reserved © 2026</p>
+          <p>{t("admin.footer")}</p>
         </div>
       </div>
     </div>

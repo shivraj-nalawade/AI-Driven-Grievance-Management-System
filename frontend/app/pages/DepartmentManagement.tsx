@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import Table from "../components/Table";
 import Modal from "../components/Modal";
 import FilterBar from "../components/FilterBar";
+import { useI18n } from "../lib/i18n";
 
 interface Department {
   id: string;
@@ -14,6 +15,7 @@ interface Department {
 }
 
 const DepartmentManagement: React.FC = () => {
+  const { t } = useI18n();
   const [departments, setDepartments] = useState<Department[]>([
     {
       id: "1",
@@ -107,20 +109,20 @@ const DepartmentManagement: React.FC = () => {
   };
 
   const handleDelete = (dept: Department) => {
-    if (confirm(`Delete department "${dept.name}"?`)) {
+    if (confirm(t("deptMgmt.deleteConfirm", { name: dept.name }))) {
       setDepartments(departments.filter((d) => d.id !== dept.id));
     }
   };
 
   const handleExport = () => {
     const headers = [
-      "Department ID",
-      "Name",
-      "Code",
-      "Head",
-      "Email",
-      "Phone",
-      "Created",
+      t("common.idLabel"),
+      t("deptMgmt.columns.name"),
+      t("deptMgmt.columns.code"),
+      t("deptMgmt.columns.head"),
+      t("deptMgmt.columns.email"),
+      t("deptMgmt.columns.phone"),
+      t("deptMgmt.columns.created"),
     ];
     const rows = filteredDepartments.map((d) => [
       d.id,
@@ -144,14 +146,14 @@ const DepartmentManagement: React.FC = () => {
   };
 
   const columns = [
-    { key: "name", label: "Department Name" },
-    { key: "code", label: "Code" },
-    { key: "head", label: "Department Head" },
-    { key: "email", label: "Email" },
-    { key: "phone", label: "Phone" },
+    { key: "name", label: t("deptMgmt.columns.name") },
+    { key: "code", label: t("deptMgmt.columns.code") },
+    { key: "head", label: t("deptMgmt.columns.head") },
+    { key: "email", label: t("deptMgmt.columns.email") },
+    { key: "phone", label: t("deptMgmt.columns.phone") },
     {
       key: "createdAt",
-      label: "Created",
+      label: t("deptMgmt.columns.created"),
       render: (date: string) => new Date(date).toLocaleDateString(),
     },
   ];
@@ -163,16 +165,16 @@ const DepartmentManagement: React.FC = () => {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
-              Department Management
+              {t("deptMgmt.title")}
             </h1>
-            <p className="text-gray-600">Manage departments and their heads</p>
+            <p className="text-gray-600">{t("deptMgmt.subtitle")}</p>
           </div>
           <button
             onClick={() => handleOpenModal()}
             className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
           >
             <span className="material-symbols-outlined">add</span>
-            Add Department
+            {t("deptMgmt.add")}
           </button>
         </div>
 
@@ -191,7 +193,7 @@ const DepartmentManagement: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
             <p className="text-gray-600 text-sm font-medium mb-1">
-              Total Departments
+              {t("deptMgmt.total")}
             </p>
             <h3 className="text-3xl font-bold text-gray-900">
               {departments.length}
@@ -199,7 +201,7 @@ const DepartmentManagement: React.FC = () => {
           </div>
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
             <p className="text-gray-600 text-sm font-medium mb-1">
-              Active This Month
+              {t("deptMgmt.activeThisMonth")}
             </p>
             <h3 className="text-3xl font-bold text-gray-900">
               {filteredDepartments.length}
@@ -207,7 +209,7 @@ const DepartmentManagement: React.FC = () => {
           </div>
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
             <p className="text-gray-600 text-sm font-medium mb-1">
-              Success Rate
+              {t("deptMgmt.successRate")}
             </p>
             <h3 className="text-3xl font-bold text-gray-900">100%</h3>
           </div>
@@ -217,16 +219,16 @@ const DepartmentManagement: React.FC = () => {
         <Table
           columns={columns}
           data={filteredDepartments}
-          emptyMessage="No departments found"
+          emptyMessage={t("deptMgmt.empty")}
           actions={[
             {
-              label: "Edit",
+              label: t("deptMgmt.edit"),
               icon: "edit",
               onClick: (dept) => handleOpenModal(dept as Department),
               variant: "primary",
             },
             {
-              label: "Delete",
+              label: t("deptMgmt.delete"),
               icon: "delete",
               onClick: (dept) => handleDelete(dept as Department),
               variant: "danger",
@@ -238,15 +240,15 @@ const DepartmentManagement: React.FC = () => {
       {/* Modal */}
       <Modal
         isOpen={modalOpen}
-        title={isEditing ? "Edit Department" : "Add New Department"}
+        title={isEditing ? t("deptMgmt.modal.editTitle") : t("deptMgmt.modal.addTitle")}
         onClose={() => setModalOpen(false)}
         onConfirm={handleSave}
-        confirmText={isEditing ? "Update" : "Create"}
+        confirmText={isEditing ? t("deptMgmt.modal.update") : t("deptMgmt.modal.create")}
       >
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Department Name *
+              {t("deptMgmt.form.name")}
             </label>
             <input
               type="text"
@@ -255,13 +257,13 @@ const DepartmentManagement: React.FC = () => {
                 setFormData({ ...formData, name: e.target.value })
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="e.g., Water Supply"
+              placeholder={t("deptMgmt.form.namePlaceholder")}
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Department Code *
+              {t("deptMgmt.form.code")}
             </label>
             <input
               type="text"
@@ -270,13 +272,13 @@ const DepartmentManagement: React.FC = () => {
                 setFormData({ ...formData, code: e.target.value })
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="e.g., WS001"
+              placeholder={t("deptMgmt.form.codePlaceholder")}
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Department Head *
+              {t("deptMgmt.form.head")}
             </label>
             <input
               type="text"
@@ -285,13 +287,13 @@ const DepartmentManagement: React.FC = () => {
                 setFormData({ ...formData, head: e.target.value })
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="e.g., John Doe"
+              placeholder={t("deptMgmt.form.headPlaceholder")}
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email *
+              {t("deptMgmt.form.email")}
             </label>
             <input
               type="email"
@@ -300,13 +302,13 @@ const DepartmentManagement: React.FC = () => {
                 setFormData({ ...formData, email: e.target.value })
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="email@dept.gov.in"
+              placeholder={t("deptMgmt.form.emailPlaceholder")}
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Phone *
+              {t("deptMgmt.form.phone")}
             </label>
             <input
               type="tel"
@@ -315,7 +317,7 @@ const DepartmentManagement: React.FC = () => {
                 setFormData({ ...formData, phone: e.target.value })
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="9876543210"
+              placeholder={t("deptMgmt.form.phonePlaceholder")}
             />
           </div>
         </div>
