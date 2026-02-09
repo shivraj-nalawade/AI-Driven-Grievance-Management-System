@@ -7,9 +7,10 @@ import {
   ScrollRestoration,
 } from "react-router";
 import { Provider } from "urql";
+import { useEffect, useState } from "react";
 
 import type { Route } from "./+types/root";
-import { urqlClient } from "./lib/urqlClient";
+import { getUrqlClient } from "./lib/urqlClient";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -39,9 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <Provider value={urqlClient}>
-          {children}
-        </Provider>
+        {children}
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -50,7 +49,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  const [client, setClient] = useState<any>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const urqlClient = getUrqlClient();
+    if (urqlClient) {
+      setClient(urqlClient);
+    }
+  }, []);
+
+  if (!mounted || !client) {
+    return <Outlet />;
+  }
+
+  return (
+    <Provider value={client}>
+      <Outlet />
+    </Provider>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

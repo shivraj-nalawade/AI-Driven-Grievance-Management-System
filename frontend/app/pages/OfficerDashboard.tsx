@@ -3,7 +3,7 @@ import Filters from "../components/Filters";
 import ComplaintList from "../components/ComplaintList";
 import Pagination from "../components/Pagination";
 import { useQuery } from "urql";
-import { GRIEVANCES_QUERY } from "../lib/queries";
+import { GRIEVANCES_QUERY } from "../lib/queries.ts";
 
 type Complaint = {
   id: string;
