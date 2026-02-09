@@ -119,16 +119,25 @@ class GrievanceManager(models.Manager):
 # 1. Department Model
 class Department(models.Model):
     name = models.CharField(max_length=100, unique=True)
+    slug = models.SlugField(max_length=100, unique=True, blank=True)
     description = models.TextField(blank=True)
+    short_description = models.CharField(max_length=200, blank=True)
+    icon = models.CharField(max_length=50, blank=True, default='building')
+    color = models.CharField(max_length=20, default='blue')
     default_resolution_days = models.IntegerField(default=30)
+    contact_email = models.EmailField(blank=True)
+    contact_phone = models.CharField(max_length=20, blank=True)
     is_active = models.BooleanField(default=True)
+    display_order = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = DepartmentManager()
 
+    class Meta:
+        ordering = ['display_order', 'name']
+
     def __str__(self):
         return self.name
-
 # 2. Category Model
 class Category(models.Model):
     name = models.CharField(max_length=100)
@@ -137,6 +146,7 @@ class Category(models.Model):
 
     class Meta:
         verbose_name_plural = "Categories"
+        ordering = ['department', 'name']
 
     def __str__(self):
         return f"{self.name} ({self.department.name})"
@@ -156,6 +166,9 @@ class UserProfile(models.Model):
     is_active = models.BooleanField(default=True)
 
     objects = UserProfileManager()
+
+    class Meta:
+        ordering = ['user__username']
 
     def __str__(self):
         return f"{self.user.username} - {self.role}"
@@ -193,6 +206,9 @@ class Grievance(models.Model):
 
     objects = GrievanceManager()
 
+    class Meta:
+        ordering = ['-submitted_at']
+
     def save(self, *args, **kwargs):
         # 1. Generate Complaint ID if missing (e.g., GRV-202310-1234)
         if not self.complaint_id:
@@ -220,6 +236,12 @@ class GrievanceAttachment(models.Model):
     uploaded_at = models.DateTimeField(auto_now_add=True)
     file_type = models.CharField(max_length=20)  # 'COMPLAINT' or 'RESOLUTION'
 
+    class Meta:
+        ordering = ['-uploaded_at']
+
+    def __str__(self):
+        return f"{self.grievance.complaint_id} - {self.file_type}"
+
 # 6. Status History (Audit Trail)
 class StatusHistory(models.Model):
     grievance = models.ForeignKey(Grievance, on_delete=models.CASCADE, related_name='history')
@@ -227,6 +249,13 @@ class StatusHistory(models.Model):
     remarks = models.TextField()
     updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     updated_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        verbose_name_plural = "Status Histories"
+
+    def __str__(self):
+        return f"{self.grievance.complaint_id} - {self.status} ({self.updated_at.strftime('%Y-%m-%d %H:%M')})"
 
 # 7. Notification Logs
 class NotificationLog(models.Model):
@@ -242,3 +271,22 @@ class NotificationLog(models.Model):
     error_message = models.TextField(blank=True, null=True)
     sent_at = models.DateTimeField(auto_now_add=True)
     grievance = models.ForeignKey(Grievance, on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        ordering = ['-sent_at']
+
+    def __str__(self):
+        return f"{self.notification_type} - {self.recipient} ({self.status})"
+    
+class DepartmentService(models.Model):
+    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='services')
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    display_order = models.IntegerField(default=0)
+    
+    class Meta:
+        ordering = ['display_order', 'title']
+    
+    def __str__(self):
+        return f"{self.department.name} - {self.title}"

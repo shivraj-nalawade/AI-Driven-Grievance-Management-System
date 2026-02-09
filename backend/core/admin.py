@@ -1,9 +1,10 @@
 from django.contrib import admin
 from django.http import HttpResponseForbidden
 from django.utils.html import format_html
+from django.utils import timezone
 from .models import (
     Department, Category, UserProfile, Grievance, 
-    GrievanceAttachment, StatusHistory, NotificationLog
+    GrievanceAttachment, StatusHistory, NotificationLog, DepartmentService
 )
 from .permissions import has_role, get_user_role, can_manage_department
 
@@ -49,48 +50,9 @@ class DepartmentFilter(admin.SimpleListFilter):
 # 1. Department
 @admin.register(Department)
 class DepartmentAdmin(admin.ModelAdmin):
-    list_display = ('name', 'default_resolution_days', 'status_badge', 'created_at')
-    list_filter = (ActiveFilter,)
-    search_fields = ('name', 'description')
-    readonly_fields = ('created_at',)
-    fieldsets = (
-        ('Basic Information', {
-            'fields': ('name', 'description')
-        }),
-        ('Configuration', {
-            'fields': ('default_resolution_days', 'is_active')
-        }),
-        ('Metadata', {
-            'fields': ('created_at',),
-            'classes': ('collapse',)
-        }),
-    )
-
-    def status_badge(self, obj):
-        """Display status as a colored badge"""
-        color = 'green' if obj.is_active else 'red'
-        status = 'Active' if obj.is_active else 'Inactive'
-        return format_html(
-            '<span style="color: {}; font-weight: bold;">{}</span>',
-            color,
-            status
-        )
-    status_badge.short_description = 'Status'
-
-    def has_delete_permission(self, request, obj=None):
-        """Only SUPER_ADMIN can delete departments"""
-        return has_role(request.user, 'SUPER_ADMIN')
-
-    def get_queryset(self, request):
-        """Filter departments based on user role"""
-        qs = super().get_queryset(request)
-        if has_role(request.user, 'SUPER_ADMIN'):
-            return qs
-        if has_role(request.user, 'DEPT_HEAD'):
-            profile = request.user.userprofile
-            return qs.filter(id=profile.department.id)
-        return qs.none()
-
+    # 'code' was removed from models, so we remove it here
+    list_display = ('name', 'default_resolution_days', 'is_active')
+    search_fields = ('name',)
 
 # 2. Category
 @admin.register(Category)
@@ -335,5 +297,19 @@ class NotificationLogAdmin(admin.ModelAdmin):
         return False
 
 
-# Import timezone for deadline_badge function
-from django.utils import timezone
+@admin.register(DepartmentService)
+class DepartmentServiceAdmin(admin.ModelAdmin):
+    list_display = ('title', 'department', 'is_active', 'display_order')
+    list_filter = ('department', 'is_active')
+    search_fields = ('title', 'description')
+    fieldsets = (
+        ('Service Information', {
+            'fields': ('title', 'department', 'description')
+        }),
+        ('Display', {
+            'fields': ('is_active', 'display_order')
+        }),
+    )
+
+    def has_delete_permission(self, request, obj=None):
+        return has_role(request.user, 'SUPER_ADMIN')
