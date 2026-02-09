@@ -250,8 +250,13 @@ class GrievanceAdmin(admin.ModelAdmin):
         return qs.none()
 
     def save_model(self, request, obj, form, change):
-        """Auto-assign grievance to department head if not assigned"""
-        super().save_model(request, obj, form, change)
+        """Auto-assign grievance to next officer in round-robin (if not already assigned)"""
+        # If grievance is not assigned and being created, auto-assign it
+        if not obj.assigned_to and not change:  # change=False means it's a new object
+            from .services import auto_assign_grievance
+            auto_assign_grievance(obj)  # This will save the object internally
+        else:
+            super().save_model(request, obj, form, change)
 
 
 # 5. Other Models (with basic permissions)

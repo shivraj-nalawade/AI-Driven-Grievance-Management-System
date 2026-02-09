@@ -42,6 +42,12 @@ def get_user_profile(user):
     except (UserProfile.DoesNotExist, AttributeError):
         return None
 
+# ADD THIS FUNCTION BELOW
+def get_user_role(user):
+    """Get the role of a user from their profile"""
+    profile = get_user_profile(user)
+    return profile.role if profile else None
+
 def has_role(user, *roles):
     if not user or not user.is_authenticated:
         return False
@@ -100,3 +106,52 @@ def role_required(*roles):
             return view_func(request, *args, **kwargs)
         return wrapper
     return decorator
+
+
+# ========== HELPER FUNCTIONS ==========
+
+# ... (keep your existing get_user_profile, get_user_role, and has_role functions) ...
+
+def can_manage_department(user, department):
+    """
+    Check if user can manage a specific department.
+    SUPER_ADMIN can manage any department.
+    DEPT_HEAD can only manage their own department.
+    """
+    if not user or not user.is_authenticated:
+        return False
+    
+    if user.is_superuser or has_role(user, 'SUPER_ADMIN'):
+        return True
+    
+    profile = get_user_profile(user)
+    if profile and has_role(user, 'DEPT_HEAD'):
+        return profile.department == department
+    
+    return False
+
+
+def can_update_grievance(user, grievance):
+    """
+    Check if user can update a grievance.
+    SUPER_ADMIN: can update any grievance
+    DEPT_HEAD: can update grievances in their department
+    OFFICER: can only update grievances assigned to them
+    """
+    if not user or not user.is_authenticated:
+        return False
+    
+    if user.is_superuser or has_role(user, 'SUPER_ADMIN'):
+        return True
+    
+    profile = get_user_profile(user)
+    if not profile:
+        return False
+    
+    if has_role(user, 'DEPT_HEAD'):
+        return grievance.department == profile.department
+    
+    if has_role(user, 'OFFICER'):
+        return grievance.assigned_to == user
+    
+    return False

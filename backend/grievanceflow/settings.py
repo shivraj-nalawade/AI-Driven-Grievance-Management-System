@@ -47,6 +47,8 @@ INSTALLED_APPS = [
     # Third party - NO 'django_graphql_jwt' here!
     'graphene_django',
     'corsheaders',
+
+    'django_filters',
     
     # Local apps
     'core',
@@ -108,7 +110,7 @@ DATABASES = {
         'USER': config('DB_USER', default='postgres'),
         'PASSWORD': config('DB_PASSWORD', default='postgres'), # Matches your docker/env
         'HOST': config('DB_HOST', default='localhost'),
-        'PORT': config('DB_PORT', default='5433'),
+        'PORT': config('DB_PORT', default='5432'),
     }
 }
 
