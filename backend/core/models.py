@@ -5,6 +5,117 @@ from datetime import timedelta
 import uuid
 from .validators import validate_mobile
 
+
+# ========== CUSTOM MANAGERS & QUERYSETS ==========
+
+class DepartmentQuerySet(models.QuerySet):
+    """Custom QuerySet for Department filtering"""
+    def active(self):
+        return self.filter(is_active=True)
+
+
+class DepartmentManager(models.Manager):
+    """Custom Manager for Department"""
+    def get_queryset(self):
+        return DepartmentQuerySet(self.model, using=self._db)
+    
+    def active(self):
+        return self.get_queryset().active()
+
+
+class UserProfileQuerySet(models.QuerySet):
+    """Custom QuerySet for UserProfile filtering"""
+    def active(self):
+        return self.filter(is_active=True)
+    
+    def by_role(self, role):
+        return self.filter(role=role)
+    
+    def by_department(self, department):
+        return self.filter(department=department)
+    
+    def admins(self):
+        return self.filter(role__in=['SUPER_ADMIN', 'DEPT_HEAD'])
+    
+    def officers(self):
+        return self.filter(role='OFFICER')
+
+
+class UserProfileManager(models.Manager):
+    """Custom Manager for UserProfile"""
+    def get_queryset(self):
+        return UserProfileQuerySet(self.model, using=self._db)
+    
+    def active(self):
+        return self.get_queryset().active()
+    
+    def by_role(self, role):
+        return self.get_queryset().by_role(role)
+    
+    def by_department(self, department):
+        return self.get_queryset().by_department(department)
+    
+    def admins(self):
+        return self.get_queryset().admins()
+    
+    def officers(self):
+        return self.get_queryset().officers()
+
+
+class GrievanceQuerySet(models.QuerySet):
+    """Custom QuerySet for Grievance filtering"""
+    def pending(self):
+        return self.filter(status__in=['SUBMITTED', 'UNDER_REVIEW', 'IN_PROGRESS'])
+    
+    def resolved(self):
+        return self.filter(status__in=['RESOLVED', 'CLOSED'])
+    
+    def by_department(self, department):
+        return self.filter(department=department)
+    
+    def by_status(self, status):
+        return self.filter(status=status)
+    
+    def assigned_to(self, user):
+        return self.filter(assigned_to=user)
+    
+    def unassigned(self):
+        return self.filter(assigned_to__isnull=True)
+    
+    def overdue(self):
+        from django.utils import timezone
+        return self.filter(deadline__lt=timezone.now(), status__in=['SUBMITTED', 'UNDER_REVIEW', 'IN_PROGRESS'])
+
+
+class GrievanceManager(models.Manager):
+    """Custom Manager for Grievance"""
+    def get_queryset(self):
+        return GrievanceQuerySet(self.model, using=self._db)
+    
+    def pending(self):
+        return self.get_queryset().pending()
+    
+    def resolved(self):
+        return self.get_queryset().resolved()
+    
+    def by_department(self, department):
+        return self.get_queryset().by_department(department)
+    
+    def by_status(self, status):
+        return self.get_queryset().by_status(status)
+    
+    def assigned_to(self, user):
+        return self.get_queryset().assigned_to(user)
+    
+    def unassigned(self):
+        return self.get_queryset().unassigned()
+    
+    def overdue(self):
+        return self.get_queryset().overdue()
+
+
+# ========== MODELS ==========
+
 # 1. Department Model
 class Department(models.Model):
     name = models.CharField(max_length=100, unique=True)
@@ -12,6 +123,8 @@ class Department(models.Model):
     default_resolution_days = models.IntegerField(default=30)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = DepartmentManager()
 
     def __str__(self):
         return self.name
@@ -41,6 +154,8 @@ class UserProfile(models.Model):
     department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True)
     role = models.CharField(max_length=20, choices=ROLE_CHOICES)
     is_active = models.BooleanField(default=True)
+
+    objects = UserProfileManager()
 
     def __str__(self):
         return f"{self.user.username} - {self.role}"
@@ -75,6 +190,8 @@ class Grievance(models.Model):
     
     citizen_rating = models.IntegerField(null=True, blank=True)
     citizen_feedback = models.TextField(blank=True, null=True)
+
+    objects = GrievanceManager()
 
     def save(self, *args, **kwargs):
         # 1. Generate Complaint ID if missing (e.g., GRV-202310-1234)
