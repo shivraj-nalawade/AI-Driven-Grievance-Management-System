@@ -1,11 +1,12 @@
 # backend/core/mutations.py
 import graphene
 from graphene_file_upload.scalars import Upload
-from .permissions import login_required, officer_required
+from graphql_jwt.decorators import login_required, permission_required
+from django.core.exceptions import ValidationError
+from .permissions import officer_required  # Correct import - uses our custom decorator
 from django.utils import timezone
-from .types import GrievanceInput, GrievanceType
-from .models import Grievance, Category, StatusHistory
-from .validators import validate_mobile
+from .types import GrievanceInput, GrievanceType, DepartmentType  # ADDED DepartmentType
+from .models import Grievance, Category, StatusHistory, Department  # ADDED Department
 import uuid
 
 class SubmitGrievance(graphene.Mutation):
@@ -111,7 +112,7 @@ class UpdateGrievanceStatus(graphene.Mutation):
     
     grievance = graphene.Field(GrievanceType)
     
-    @officer_required  # Use our custom decorator
+    @officer_required  # This uses our custom decorator from permissions.py
     def mutate(self, info, id, status, remarks, attachment=None):
         user = info.context.user
         
@@ -159,6 +160,45 @@ class UpdateGrievanceStatus(graphene.Mutation):
         
         return UpdateGrievanceStatus(grievance=grievance)
 
+class SimpleDepartmentInput(graphene.InputObjectType):
+    """Simple input for adding new departments (name + one-liner only)"""
+    name = graphene.String(required=True)
+    short_description = graphene.String(required=True)
+    contact_phone = graphene.String(default_value="1800-11-2200")
+
+class AddSimpleDepartmentMutation(graphene.Mutation):
+    """Add a new department with minimal information"""
+    class Arguments:
+        input = SimpleDepartmentInput(required=True)
+    
+    department = graphene.Field(DepartmentType)
+    
+    @login_required
+    @permission_required('core.add_department')
+    def mutate(self, info, input):
+        try:
+            # Auto-generate slug from name
+            from django.utils.text import slugify
+            
+            department = Department.objects.create(
+                name=input.name,
+                slug=slugify(input.name),
+                short_description=input.short_description,
+                description=f"Department for {input.name.lower()} related services.",
+                icon='fa-building',  # Default icon
+                color='blue',  # Default color
+                default_resolution_days=30,
+                contact_phone=input.contact_phone,
+                contact_email=f"{slugify(input.name)}@municipal.gov.in",
+                is_active=True,
+                display_order=Department.objects.count() + 1  # Add at end
+            )
+            
+            return AddSimpleDepartmentMutation(department=department)
+            
+        except Exception as e:
+            raise ValidationError(f"Error creating department: {str(e)}")
+
 class Mutation(graphene.ObjectType):
     # Public mutations
     submit_grievance = SubmitGrievance.Field()
@@ -166,3 +206,6 @@ class Mutation(graphene.ObjectType):
     
     # Authenticated mutations
     update_grievance_status = UpdateGrievanceStatus.Field()
+    
+    # Admin mutation
+    add_simple_department = AddSimpleDepartmentMutation.Field()  

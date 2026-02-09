@@ -3,7 +3,7 @@ from functools import wraps
 from django.core.exceptions import PermissionDenied
 
 def login_required(func):
-    """Custom login_required decorator for GraphQL"""
+    """Custom login decorator that checks authentication"""
     @wraps(func)
     def wrapper(cls, root, info, **kwargs):
         if not info.context.user.is_authenticated:

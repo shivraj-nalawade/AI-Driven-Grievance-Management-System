@@ -8,14 +8,29 @@ from .validators import validate_mobile
 # 1. Department Model
 class Department(models.Model):
     name = models.CharField(max_length=100, unique=True)
+    slug = models.SlugField(max_length=100, unique=True, blank=True)
     description = models.TextField(blank=True)
+    short_description = models.CharField(max_length=200, blank=True)
+    icon = models.CharField(max_length=50, blank=True, default='building')
+    color = models.CharField(max_length=20, default='blue')
     default_resolution_days = models.IntegerField(default=30)
+    contact_email = models.EmailField(blank=True)
+    contact_phone = models.CharField(max_length=20, blank=True)
     is_active = models.BooleanField(default=True)
+    display_order = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
-
+    
+    class Meta:
+        ordering = ['display_order', 'name']
+    
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            from django.utils.text import slugify
+            self.slug = slugify(self.name)
+        super().save(*args, **kwargs)
+    
     def __str__(self):
         return self.name
-
 # 2. Category Model
 class Category(models.Model):
     name = models.CharField(max_length=100)
@@ -125,3 +140,16 @@ class NotificationLog(models.Model):
     error_message = models.TextField(blank=True, null=True)
     sent_at = models.DateTimeField(auto_now_add=True)
     grievance = models.ForeignKey(Grievance, on_delete=models.SET_NULL, null=True, blank=True)
+    
+class DepartmentService(models.Model):
+    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='services')
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    display_order = models.IntegerField(default=0)
+    
+    class Meta:
+        ordering = ['display_order', 'title']
+    
+    def __str__(self):
+        return f"{self.department.name} - {self.title}"
