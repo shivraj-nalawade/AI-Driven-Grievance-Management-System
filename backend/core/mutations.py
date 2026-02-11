@@ -113,61 +113,70 @@ class SubmitFeedback(graphene.Mutation):
         return SubmitFeedback(grievance=grievance)
 
 class UpdateGrievanceStatus(graphene.Mutation):
-    """Authenticated mutation: Officer updates status"""
     class Arguments:
         id = graphene.ID(required=True)
         status = graphene.String(required=True)
         remarks = graphene.String(required=True)
+        resolution_summary = graphene.String()
         attachment = Upload()
-    
+
     grievance = graphene.Field(GrievanceType)
-    
-    @officer_required  # This uses our custom decorator from permissions.py
-    def mutate(self, info, id, status, remarks, attachment=None):
+
+    @classmethod
+    @officer_required
+    def mutate(cls, root, info, id, status, remarks, resolution_summary=None, attachment=None):
+        """
+        Updated for Day 12: Enforces state machine and mandatory resolution summaries.
+        """
         user = info.context.user
         
-        # Validate status transition
-        valid_statuses = ['SUBMITTED', 'UNDER_REVIEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']
-        if status not in valid_statuses:
-            raise Exception(f"Invalid status. Must be one of: {', '.join(valid_statuses)}")
-        
-        # Get grievance
+        # 1. Fetch the grievance record
         try:
             grievance = Grievance.objects.get(id=id)
         except Grievance.DoesNotExist:
             raise Exception("Grievance not found")
+
+        # 2. Ownership & Permission Validation
+        from .models import UserProfile
+        profile = UserProfile.objects.get(user=user)
+        is_assigned = grievance.assigned_to == user
+        is_dept_head = (profile.role == 'DEPT_HEAD' and profile.department == grievance.department)
         
-        # Check permissions (officer must be assigned)
-        if grievance.assigned_to != user:
-            # Check if user is department head
-            from .models import UserProfile
-            try:
-                profile = UserProfile.objects.get(user=user)
-                if profile.role != 'DEPT_HEAD' or profile.department != grievance.department:
-                    raise Exception("You don't have permission to update this grievance")
-            except UserProfile.DoesNotExist:
-                raise Exception("You don't have permission to update this grievance")
-        
-        # Update status
-        old_status = grievance.status
-        grievance.status = status
-        
-        # If resolved, set resolved_at
-        if status == 'RESOLVED' and not grievance.resolved_at:
+        if not (is_assigned or is_dept_head):
+            raise Exception("Permission Denied: You are not authorized to update this grievance.")
+
+        # 3. State Machine Transition Validation (Day 12 Rule)
+        valid_transitions = {
+            'SUBMITTED': ['UNDER_REVIEW'],
+            'UNDER_REVIEW': ['IN_PROGRESS', 'RESOLVED'],
+            'IN_PROGRESS': ['RESOLVED'],
+            'RESOLVED': ['CLOSED'],
+            'CLOSED': []
+        }
+
+        if status not in valid_transitions.get(grievance.status, []):
+            raise Exception(f"Illegal Transition: Cannot move from {grievance.status} to {status}.")
+
+        # 4. Mandatory Resolution Summary Check (Day 12 Rule)
+        if status == 'RESOLVED':
+            if not resolution_summary or len(resolution_summary) < 15:
+                raise Exception("Validation Error: A resolution summary (min 15 chars) is mandatory to resolve a grievance.")
+            
+            grievance.resolution_summary = resolution_summary
             grievance.resolved_at = timezone.now()
-        
+
+        # 5. Save updates and log history
+        grievance.status = status
         grievance.save()
-        
-        # Create status history
+
+        from .models import StatusHistory
         StatusHistory.objects.create(
             grievance=grievance,
             status=status,
             remarks=remarks,
             updated_by=user
         )
-        
-        # TODO: Handle file upload if attachment provided
-        
+
         return UpdateGrievanceStatus(grievance=grievance)
 
 

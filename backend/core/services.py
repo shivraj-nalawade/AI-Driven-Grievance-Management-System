@@ -23,7 +23,7 @@ def get_next_available_officer(department):
     last_grievance = Grievance.objects.filter(
         department=department, 
         assigned_to__isnull=False
-    ).order_by('-created_at').first()
+    ).order_by('-submitted_at').first()
 
     # 3. If no grievances exist yet, simply pick the first officer
     if not last_grievance:

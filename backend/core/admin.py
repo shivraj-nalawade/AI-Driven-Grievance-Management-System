@@ -95,15 +95,18 @@ class UserProfileAdmin(admin.ModelAdmin):
     list_display = ('user', 'role_badge', 'department', 'mobile', 'status_badge')
     list_filter = ('role', 'department', ActiveFilter)
     search_fields = ('user__username', 'user__email', 'mobile')
-    readonly_fields = ('user', 'user_email', 'user_last_login')
-    fieldsets = (
-        ('User Information', {
-            'fields': ('user', 'user_email', 'user_last_login')
-        }),
-        ('Profile Details', {
-            'fields': ('mobile', 'role', 'department', 'is_active')
-        }),
-    )
+    # readonly_fields = ('user', 'user_email', 'user_last_login')
+    # fieldsets = (
+    #     ('User Information', {
+    #         'fields': ('user', 'user_email', 'user_last_login')
+    #     }),
+    #     ('Profile Details', {
+    #         'fields': ('mobile', 'role', 'department', 'is_active')
+    #     }),
+    # )
+
+    # ADD THIS TEMPORARY FIELDSET (so 'user' is editable):
+    fields = ('user', 'mobile', 'role', 'department', 'is_active')
 
     def user_email(self, obj):
         return obj.user.email
@@ -141,14 +144,14 @@ class UserProfileAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return has_role(request.user, 'SUPER_ADMIN')
 
-    def get_queryset(self, request):
-        qs = super().get_queryset(request)
-        if has_role(request.user, 'SUPER_ADMIN'):
-            return qs
-        if has_role(request.user, 'DEPT_HEAD'):
-            profile = request.user.userprofile
-            return qs.filter(department=profile.department)
-        return qs.filter(user=request.user)
+    # def get_queryset(self, request):
+    #     qs = super().get_queryset(request)
+    #     if has_role(request.user, 'SUPER_ADMIN'):
+    #         return qs
+    #     if has_role(request.user, 'DEPT_HEAD'):
+    #         profile = request.user.userprofile
+    #         return qs.filter(department=profile.department)
+    #     return qs.filter(user=request.user)
 
 
 # 4. Grievance
