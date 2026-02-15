@@ -6,11 +6,12 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+
 import { Provider } from "urql";
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
+import { getUrqlClient } from "./lib/urqlClient";
 
 import type { Route } from "./+types/root";
-import { getUrqlClient } from "./lib/urqlClient";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -22,11 +23,13 @@ export const links: Route.LinksFunction = () => [
   },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
+    href:
+      "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
   },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200",
+    href:
+      "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200",
   },
 ];
 
@@ -49,20 +52,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  const [client, setClient] = useState<any>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    const urqlClient = getUrqlClient();
-    if (urqlClient) {
-      setClient(urqlClient);
-    }
+  const client = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    return getUrqlClient();
   }, []);
 
-  if (!mounted || !client) {
-    return <Outlet />;
-  }
+  if (!client) return <Outlet />;
 
   return (
     <Provider value={client}>
@@ -70,6 +65,7 @@ export default function App() {
     </Provider>
   );
 }
+
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let message = "Oops!";

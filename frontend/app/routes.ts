@@ -1,6 +1,7 @@
 import { type RouteConfig, index, layout, route } from "@react-router/dev/routes";
 
 export default [
+  route("login", "pages/Login.tsx"),
   layout("components/Layout.tsx", [
     index("routes/home.tsx"),
     route("lodge", "pages/GrievanceForm.tsx"),
@@ -10,3 +11,4 @@ export default [
   ]),
   route("*", "pages/NotFound.tsx"),
 ] satisfies RouteConfig;
+
