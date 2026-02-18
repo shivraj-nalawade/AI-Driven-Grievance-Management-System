@@ -5,6 +5,7 @@ export default [
     index("routes/home.tsx"),
     route("admin", "pages/AdminHub.tsx"),
     route("admin-dashboard", "pages/AdminDashboard.tsx"),
+    route("lodge", "pages/GrievanceForm.tsx"),
     route("departments", "pages/Departments.tsx"),
     route("department-management", "pages/DepartmentManagement.tsx"),
     route("user-management", "pages/UserManagement.tsx"),

@@ -41,9 +41,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <Provider value={urqlClient}>
-          {children}
-        </Provider>
+        {children}
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -53,10 +51,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <>
-      <RuntimeErrorBanner />
-      <Outlet />
-    </>
+    <Provider value={urqlClient}>
+      <I18nProvider>
+        <RuntimeErrorBanner />
+        <Outlet />
+      </I18nProvider>
+    </Provider>
   );
 }
 

@@ -58,10 +58,10 @@ const Home: FC = () => {
       {/* Hero Section */}
       <section className="bg-white py-16 md:py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-[1280px] mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
             {/* Left Content */}
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-50 text-blue-700 text-xs font-bold uppercase tracking-wider rounded-full border border-blue-200 mb-6">
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 text-xs font-bold uppercase tracking-wider rounded-full border border-blue-200 mb-8">
                 <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
                 {t("home.hero.badge")}
               </div>
@@ -95,7 +95,7 @@ const Home: FC = () => {
             </div>
 
             {/* Right Image */}
-            <div className="hidden lg:flex lg:justify-end h-96">
+            <div className="hidden lg:flex lg:justify-end">
               <style>{`
                 @keyframes cityPulse {
                   0%, 100% { opacity: 1; }
@@ -108,7 +108,7 @@ const Home: FC = () => {
                 .building-4 { animation-delay: 0.9s; }
                 .building-5 { animation-delay: 1.2s; }
               `}</style>
-              <div className="bg-gradient-to-b from-teal-950 via-teal-900 to-teal-800 rounded-3xl p-10 text-white relative overflow-hidden w-full h-full flex items-end justify-center pb-8">
+              <div className="bg-gradient-to-b from-teal-950 via-teal-900 to-teal-800 rounded-3xl p-12 text-white relative overflow-hidden w-full max-w-md aspect-square flex items-end justify-center pb-8 shadow-2xl">
                 <svg viewBox="0 0 600 500" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice">
                   <defs>
                     <linearGradient id="buildGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -212,13 +212,13 @@ const Home: FC = () => {
       {/* Stats Section */}
       <section className="bg-gray-50 py-16 px-4 sm:px-6 lg:px-8 border-t border-gray-200">
         <div className="max-w-[1280px] mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
             {stats.map((stat) => (
-              <div key={stat.label} className="text-center">
-                <div className={`text-4xl md:text-5xl font-black ${stat.color} mb-2`}>
+              <div key={stat.label} className="text-center py-4">
+                <div className={`text-5xl md:text-6xl font-black ${stat.color} mb-3`}>
                   {stat.value}
                 </div>
-                <div className="text-gray-600 text-base font-medium">{stat.label}</div>
+                <div className="text-slate-600 text-lg font-semibold">{stat.label}</div>
               </div>
             ))}
           </div>
@@ -248,8 +248,8 @@ const Home: FC = () => {
                   </div>
                   <span className="material-symbols-outlined text-gray-400 group-hover:text-cyan-500 transition-colors" aria-hidden="true">arrow_outward</span>
                 </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-2">{service.title}</h3>
-                <p className="text-sm text-gray-600">{service.desc}</p>
+                <h3 className="text-lg font-bold text-slate-900 mb-2">{service.title}</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">{service.desc}</p>
               </div>
             ))}
           </div>
