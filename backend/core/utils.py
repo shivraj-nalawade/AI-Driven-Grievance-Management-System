@@ -1,0 +1,344 @@
+"""
+Pagination and filtering utilities for grievance management system
+"""
+from typing import TypeVar, Generic, List, Dict, Any, Tuple
+from django.db.models import QuerySet, Q, Model
+from django.utils import timezone
+from datetime import timedelta
+
+T = TypeVar('T', bound=Model)
+
+
+class PaginationParams:
+    """Encapsulates pagination parameters"""
+    def __init__(self, page: int = 1, per_page: int = 20):
+        self.page = max(1, page)  # Ensure page >= 1
+        self.per_page = max(1, min(per_page, 100))  # Limit per_page to 100
+    
+    def get_offset(self) -> int:
+        """Calculate the offset for database queries"""
+        return (self.page - 1) * self.per_page
+    
+    def get_limit(self) -> int:
+        """Get the limit for database queries"""
+        return self.per_page
+
+
+class PaginatedResult:
+    """Result object for paginated queries"""
+    def __init__(
+        self, 
+        results: List[Any],
+        total_count: int,
+        page: int,
+        per_page: int
+    ):
+        self.results = results
+        self.total_count = total_count
+        self.page = page
+        self.per_page = per_page
+        self.total_pages = (total_count + per_page - 1) // per_page
+        self.has_next = page < self.total_pages
+        self.has_previous = page > 1
+    
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for GraphQL response"""
+        return {
+            'results': self.results,
+            'total_count': self.total_count,
+            'page': self.page,
+            'total_pages': self.total_pages,
+            'has_next': self.has_next,
+            'has_previous': self.has_previous,
+            'per_page': self.per_page
+        }
+
+
+def paginate_queryset(
+    queryset: QuerySet,
+    page: int = 1,
+    per_page: int = 20
+) -> PaginatedResult:
+    """
+    Paginate a Django QuerySet and return a PaginatedResult object.
+    
+    Args:
+        queryset: Django QuerySet to paginate
+        page: Page number (1-indexed)
+        per_page: Number of items per page
+    
+    Returns:
+        PaginatedResult object with results and pagination metadata
+    """
+    pagination = PaginationParams(page, per_page)
+    total_count = queryset.count()
+    offset = pagination.get_offset()
+    limit = pagination.get_limit()
+    
+    results = list(queryset[offset:offset + limit])
+    
+    return PaginatedResult(
+        results=results,
+        total_count=total_count,
+        page=pagination.page,
+        per_page=pagination.per_page
+    )
+
+
+# ============= GRIEVANCE FILTERING UTILITIES =============
+
+class GrievanceFilterOptions:
+    """Encapsulates filtering options for grievances"""
+    
+    def __init__(self):
+        self.status: List[str] = []
+        self.category_ids: List[int] = []
+        self.department_ids: List[int] = []
+        self.assigned_to_id: int = None
+        self.search_query: str = None
+        self.date_from: timezone.datetime = None
+        self.date_to: timezone.datetime = None
+        self.include_overdue: bool = False
+        self.include_unassigned: bool = False
+        self.min_rating: int = None
+        self.sort_by: str = '-submitted_at'  # Default sort
+    
+    def build_filter_q(self) -> Q:
+        """Build a Q object from filter options"""
+        q = Q()
+        
+        if self.status:
+            q &= Q(status__in=self.status)
+        
+        if self.category_ids:
+            q &= Q(category_id__in=self.category_ids)
+        
+        if self.department_ids:
+            q &= Q(department_id__in=self.department_ids)
+        
+        if self.assigned_to_id:
+            q &= Q(assigned_to_id=self.assigned_to_id)
+        
+        if self.search_query:
+            q &= Q(
+                Q(complaint_id__icontains=self.search_query) |
+                Q(citizen_name__icontains=self.search_query) |
+                Q(subject__icontains=self.search_query) |
+                Q(description__icontains=self.search_query)
+            )
+        
+        if self.date_from:
+            q &= Q(submitted_at__gte=self.date_from)
+        
+        if self.date_to:
+            # Include the entire day
+            date_to_end = self.date_to.replace(hour=23, minute=59, second=59)
+            q &= Q(submitted_at__lte=date_to_end)
+        
+        if self.include_overdue:
+            q &= Q(deadline__lt=timezone.now(), status__in=['SUBMITTED', 'UNDER_REVIEW', 'IN_PROGRESS'])
+        
+        if self.include_unassigned:
+            q &= Q(assigned_to__isnull=True)
+        
+        if self.min_rating is not None:
+            q &= Q(citizen_rating__gte=self.min_rating)
+        
+        return q
+
+
+def filter_grievances(
+    queryset: QuerySet,
+    status: List[str] = None,
+    category_ids: List[int] = None,
+    department_ids: List[int] = None,
+    assigned_to_id: int = None,
+    search_query: str = None,
+    date_from: timezone.datetime = None,
+    date_to: timezone.datetime = None,
+    include_overdue: bool = False,
+    include_unassigned: bool = False,
+    min_rating: int = None,
+    sort_by: str = '-submitted_at'
+) -> QuerySet:
+    """
+    Apply comprehensive filtering to a grievance queryset.
+    
+    Args:
+        queryset: Initial QuerySet
+        status: List of statuses to filter by
+        category_ids: List of category IDs to filter by
+        department_ids: List of department IDs to filter by
+        assigned_to_id: User ID to filter by assignment
+        search_query: Text search across complaint_id, citizen_name, subject, description
+        date_from: Filter grievances submitted after this date
+        date_to: Filter grievances submitted before this date
+        include_overdue: If True, only show overdue grievances
+        include_unassigned: If True, only show unassigned grievances
+        min_rating: Only show grievances with rating >= this value
+        sort_by: Field to sort by (default: '-submitted_at')
+    
+    Returns:
+        Filtered and sorted QuerySet
+    """
+    filters = GrievanceFilterOptions()
+    filters.status = status or []
+    filters.category_ids = category_ids or []
+    filters.department_ids = department_ids or []
+    filters.assigned_to_id = assigned_to_id
+    filters.search_query = search_query
+    filters.date_from = date_from
+    filters.date_to = date_to
+    filters.include_overdue = include_overdue
+    filters.include_unassigned = include_unassigned
+    filters.min_rating = min_rating
+    filters.sort_by = sort_by
+    
+    q = filters.build_filter_q()
+    queryset = queryset.filter(q)
+    
+    # Apply sorting
+    if sort_by:
+        queryset = queryset.order_by(sort_by)
+    
+    return queryset
+
+
+def filter_and_paginate_grievances(
+    queryset: QuerySet,
+    page: int = 1,
+    per_page: int = 20,
+    status: List[str] = None,
+    category_ids: List[int] = None,
+    department_ids: List[int] = None,
+    assigned_to_id: int = None,
+    search_query: str = None,
+    date_from: timezone.datetime = None,
+    date_to: timezone.datetime = None,
+    include_overdue: bool = False,
+    include_unassigned: bool = False,
+    min_rating: int = None,
+    sort_by: str = '-submitted_at'
+) -> PaginatedResult:
+    """
+    Combine filtering and pagination in one operation.
+    
+    Returns:
+        PaginatedResult with filtered grievances
+    """
+    filtered_qs = filter_grievances(
+        queryset,
+        status=status,
+        category_ids=category_ids,
+        department_ids=department_ids,
+        assigned_to_id=assigned_to_id,
+        search_query=search_query,
+        date_from=date_from,
+        date_to=date_to,
+        include_overdue=include_overdue,
+        include_unassigned=include_unassigned,
+        min_rating=min_rating,
+        sort_by=sort_by
+    )
+    
+    return paginate_queryset(filtered_qs, page, per_page)
+
+
+# ============= CONVENIENCE FILTERS =============
+
+def get_dept_head_grievances(
+    queryset: QuerySet,
+    department_id: int,
+    page: int = 1,
+    per_page: int = 20,
+    status: List[str] = None,
+    sort_by: str = '-submitted_at'
+) -> PaginatedResult:
+    """Get all grievances for a department head (all grievances in their department)"""
+    return filter_and_paginate_grievances(
+        queryset.filter(department_id=department_id),
+        page=page,
+        per_page=per_page,
+        status=status,
+        sort_by=sort_by
+    )
+
+
+def get_officer_grievances(
+    queryset: QuerySet,
+    officer_id: int,
+    page: int = 1,
+    per_page: int = 20,
+    status: List[str] = None,
+    sort_by: str = '-submitted_at'
+) -> PaginatedResult:
+    """Get all grievances assigned to an officer"""
+    return filter_and_paginate_grievances(
+        queryset.filter(assigned_to_id=officer_id),
+        page=page,
+        per_page=per_page,
+        status=status,
+        sort_by=sort_by
+    )
+
+
+def get_pending_grievances(
+    queryset: QuerySet,
+    page: int = 1,
+    per_page: int = 20
+) -> PaginatedResult:
+    """Get all pending grievances"""
+    pending_statuses = ['SUBMITTED', 'UNDER_REVIEW', 'IN_PROGRESS']
+    return filter_and_paginate_grievances(
+        queryset,
+        page=page,
+        per_page=per_page,
+        status=pending_statuses,
+        sort_by='-submitted_at'
+    )
+
+
+def get_overdue_grievances(
+    queryset: QuerySet,
+    page: int = 1,
+    per_page: int = 20
+) -> PaginatedResult:
+    """Get all overdue grievances"""
+    return filter_and_paginate_grievances(
+        queryset,
+        page=page,
+        per_page=per_page,
+        include_overdue=True,
+        sort_by='deadline'
+    )
+
+
+def get_unassigned_grievances(
+    queryset: QuerySet,
+    page: int = 1,
+    per_page: int = 20
+) -> PaginatedResult:
+    """Get all unassigned grievances"""
+    return filter_and_paginate_grievances(
+        queryset,
+        page=page,
+        per_page=per_page,
+        include_unassigned=True,
+        sort_by='-submitted_at'
+    )
+
+
+def get_high_rated_grievances(
+    queryset: QuerySet,
+    min_rating: int = 4,
+    page: int = 1,
+    per_page: int = 20
+) -> PaginatedResult:
+    """Get grievances with high ratings (resolved only)"""
+    return filter_and_paginate_grievances(
+        queryset.filter(status='CLOSED'),
+        page=page,
+        per_page=per_page,
+        min_rating=min_rating,
+        sort_by='-citizen_rating'
+    )
