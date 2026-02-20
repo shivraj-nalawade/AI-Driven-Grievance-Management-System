@@ -158,6 +158,66 @@ class UpdateGrievanceStatus(graphene.Mutation):
         # TODO: Handle file upload if attachment provided
         
         return UpdateGrievanceStatus(grievance=grievance)
+    
+class EscalateGrievance(graphene.Mutation):
+    """
+    Mutation for Officers to escalate a grievance to their Department Head.
+    """
+    class Arguments:
+        id = graphene.ID(required=True)
+        reason = graphene.String(required=True)
+
+    grievance = graphene.Field(GrievanceType)
+
+    @officer_required
+    def mutate(self, info, id, reason):
+        user = info.context.user
+        
+        # 1. Fetch the grievance
+        try:
+            # Using get(id=id) since you aren't using relay global IDs here
+            grievance = Grievance.objects.get(id=id)
+        except Grievance.DoesNotExist:
+            raise Exception("Grievance not found")
+
+        # 2. Validation: Only the assigned officer can escalate their own task
+        if grievance.assigned_to != user:
+            raise Exception("You can only escalate grievances assigned to you.")
+
+        # 3. Validation: Cannot escalate if already finished
+        if grievance.status in ['RESOLVED', 'CLOSED']:
+            raise Exception("Cannot escalate a resolved or closed grievance.")
+
+        # 4. Business Logic: Unassign and update status
+        # Note: We keep the department the same so the Dept Head can see it in their dashboard
+        old_status = grievance.status
+        grievance.assigned_to = None 
+        # Optional: You could create a new status 'ESCALATED' in models.py 
+        # if you want a specific filter for it, otherwise we keep it in current status 
+        # but the lack of 'assigned_to' marks it as needing attention.
+        
+        grievance.save()
+
+        # 5. Record in StatusHistory
+        StatusHistory.objects.create(
+            grievance=grievance,
+            status=old_status,
+            remarks=f"ESCALATED by {user.username}. Reason: {reason}",
+            updated_by=user
+        )
+
+        # 6. Notification Log (Week 3 Hook)
+        from .models import NotificationLog
+        NotificationLog.objects.create(
+            notification_type='EMAIL',
+            recipient=grievance.department.name, # Logic: Notify the Dept Head of this dept
+            subject=f"Escalation Alert: {grievance.complaint_id}",
+            message=f"Officer {user.username} has escalated grievance {grievance.complaint_id}. Reason: {reason}",
+            status='PENDING', # Will be picked up by Celery in Week 3
+            grievance=grievance
+        )
+
+        return EscalateGrievance(grievance=grievance)
 
 class Mutation(graphene.ObjectType):
     # Public mutations
@@ -166,3 +226,4 @@ class Mutation(graphene.ObjectType):
     
     # Authenticated mutations
     update_grievance_status = UpdateGrievanceStatus.Field()
+    escalate_grievance = EscalateGrievance.Field()
