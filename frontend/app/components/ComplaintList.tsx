@@ -1,12 +1,13 @@
 import React from "react";
 import ComplaintItem from "./ComplaintItem";
+import { useI18n } from "../lib/i18n";
 
 type Complaint = {
   id: string;
   title: string;
   description: string;
   status: string;
-  category: string;
+  category?: string;
   createdAt: string;
 };
 
@@ -20,12 +21,15 @@ const LoadingRow = () => (
   </div>
 );
 
-const EmptyState = () => (
-  <div className="p-8 text-center text-gray-600 dark:text-gray-400">
-    <p className="text-lg">No complaints match the current filters.</p>
-    <p className="mt-2 text-sm">Try clearing filters or changing your search.</p>
-  </div>
-);
+const EmptyState = () => {
+  const { t } = useI18n();
+  return (
+    <div className="p-8 text-center text-gray-600 dark:text-gray-400">
+      <p className="text-lg">{t("complaint.emptyTitle")}</p>
+      <p className="mt-2 text-sm">{t("complaint.emptySubtitle")}</p>
+    </div>
+  );
+};
 
 const ComplaintList: React.FC<{ data: Complaint[]; loading: boolean; empty: boolean }> = ({ data, loading, empty }) => {
   if (loading) {
