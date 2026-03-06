@@ -3,7 +3,7 @@ import graphene
 from graphene_file_upload.scalars import Upload
 from graphql_jwt.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError, PermissionDenied
-from .permissions import officer_required, has_role
+from .permissions import officer_required, has_role, department_head_required
 from django.utils import timezone
 from .types import GrievanceInput, GrievanceType, DepartmentType, UserType
 from .models import Grievance, Category, StatusHistory, Department, UserProfile
