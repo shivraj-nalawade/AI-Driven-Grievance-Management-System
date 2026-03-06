@@ -1,6 +1,8 @@
 import React from "react";
+import { useI18n } from "../lib/i18n";
 
 const Pagination: React.FC<{ page: number; totalPages: number; onPageChange: (p: number) => void }> = ({ page, totalPages, onPageChange }) => {
+  const { t } = useI18n();
   if (totalPages <= 1) return null;
   const pages = [] as number[];
   const start = Math.max(1, page - 2);
@@ -12,9 +14,9 @@ const Pagination: React.FC<{ page: number; totalPages: number; onPageChange: (p:
       <button
         onClick={() => onPageChange(Math.max(1, page - 1))}
         className="px-3 py-1 rounded bg-gray-100 dark:bg-gray-800"
-        aria-label="Previous"
+        aria-label={t("common.previous")}
       >
-        Prev
+        {t("common.previous")}
       </button>
 
       {start > 1 && (
@@ -46,9 +48,9 @@ const Pagination: React.FC<{ page: number; totalPages: number; onPageChange: (p:
       <button
         onClick={() => onPageChange(Math.min(totalPages, page + 1))}
         className="px-3 py-1 rounded bg-gray-100 dark:bg-gray-800"
-        aria-label="Next"
+        aria-label={t("common.next")}
       >
-        Next
+        {t("common.next")}
       </button>
     </div>
   );
