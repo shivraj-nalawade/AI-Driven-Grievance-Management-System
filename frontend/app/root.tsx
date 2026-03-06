@@ -6,12 +6,21 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+<<<<<<< HEAD
+
+import { Provider } from "urql";
+import { useMemo } from "react";
+import { getUrqlClient } from "./lib/urqlClient";
+
+import type { Route } from "./+types/root";
+=======
 import { useEffect, useState } from "react";
 import { Provider } from "urql";
 
 import type { Route } from "./+types/root";
 import { I18nProvider, useI18n } from "./lib/i18n";
 import { urqlClient } from "./lib/urqlClient";
+>>>>>>> main
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -23,11 +32,13 @@ export const links: Route.LinksFunction = () => [
   },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
+    href:
+      "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
   },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200",
+    href:
+      "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200",
   },
 ];
 
@@ -50,6 +61,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+<<<<<<< HEAD
+  const client = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    return getUrqlClient();
+  }, []);
+
+  if (!client) return <Outlet />;
+
+=======
+>>>>>>> main
   return (
     <Provider value={urqlClient}>
       <I18nProvider>
@@ -60,6 +81,12 @@ export default function App() {
   );
 }
 
+<<<<<<< HEAD
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  let message = "Oops!";
+  let details = "An unexpected error occurred.";
+=======
 function RuntimeErrorBanner() {
   const [message, setMessage] = useState<string | null>(null);
 
@@ -94,6 +121,7 @@ function ErrorBoundaryContent({ error }: Route.ErrorBoundaryProps) {
   const { t } = useI18n();
   let message = t("error.label");
   let details = t("error.fallbackMessage");
+>>>>>>> main
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
