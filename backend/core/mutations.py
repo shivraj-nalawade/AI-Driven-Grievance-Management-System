@@ -22,7 +22,7 @@ class SubmitGrievance(graphene.Mutation):
     @staticmethod
     def mutate(root, info, input):
         # Validate mobile number
-        validate_mobile(input.citizen_mobile)
+        # validate_mobile(input.citizen_mobile)
         
         # Get category and department
         try:
