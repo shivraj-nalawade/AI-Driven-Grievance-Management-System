@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError, PermissionDenied
 from .permissions import officer_required, has_role
 from django.utils import timezone
 from .types import GrievanceInput, GrievanceType, DepartmentType, UserType
-from .models import Grievance, Category, StatusHistory, Department, UserProfile
+from .models import Grievance, Category, StatusHistory, GrievanceAttachment, Department, UserProfile
 from django.contrib.auth.models import User
 from .services import auto_assign_grievance
 from .validators import validate_mobile
@@ -22,7 +22,7 @@ class SubmitGrievance(graphene.Mutation):
     @staticmethod
     def mutate(root, info, input):
         # Validate mobile number
-        validate_mobile(input.citizen_mobile)
+        # validate_mobile(input.citizen_mobile)
         
         # Get category and department
         try:
@@ -113,11 +113,12 @@ class SubmitFeedback(graphene.Mutation):
         return SubmitFeedback(grievance=grievance)
 
 class UpdateGrievanceStatus(graphene.Mutation):
+    """Authenticated mutation: Officer updates status with business rules"""
     class Arguments:
         id = graphene.ID(required=True)
         status = graphene.String(required=True)
         remarks = graphene.String(required=True)
-        resolution_summary = graphene.String()
+        resolution_summary = graphene.String() # Added for closure
         attachment = Upload()
 
     grievance = graphene.Field(GrievanceType)
@@ -136,14 +137,14 @@ class UpdateGrievanceStatus(graphene.Mutation):
         except Grievance.DoesNotExist:
             raise Exception("Grievance not found")
 
-        # 2. Ownership & Permission Validation
+        # 2. Permission Check (Assigned Officer or Department Head)
         from .models import UserProfile
         profile = UserProfile.objects.get(user=user)
         is_assigned = grievance.assigned_to == user
         is_dept_head = (profile.role == 'DEPT_HEAD' and profile.department == grievance.department)
         
         if not (is_assigned or is_dept_head):
-            raise Exception("Permission Denied: You are not authorized to update this grievance.")
+            raise Exception("Unauthorized: You must be the assigned officer or Dept Head.")
 
         # 3. State Machine Transition Validation (Day 12 Rule)
         valid_transitions = {
@@ -169,6 +170,7 @@ class UpdateGrievanceStatus(graphene.Mutation):
         grievance.status = status
         grievance.save()
 
+        # 6. Create Status History entry (Audit Trail)
         from .models import StatusHistory
         StatusHistory.objects.create(
             grievance=grievance,
@@ -176,6 +178,19 @@ class UpdateGrievanceStatus(graphene.Mutation):
             remarks=remarks,
             updated_by=user
         )
+
+        # 7. Handle File Upload (Resolution Attachment)
+        if attachment:
+            # Check file size (max 10MB per PRD)
+            if attachment.size > 10 * 1024 * 1024:
+                raise Exception("File too large. Max size is 10MB.")
+                
+            GrievanceAttachment.objects.create(
+                grievance=grievance,
+                file=attachment,
+                uploaded_by=user,
+                file_type='RESOLUTION' if status == 'RESOLVED' else 'PROCESS'
+            )
 
         return UpdateGrievanceStatus(grievance=grievance)
     
@@ -438,4 +453,4 @@ class Mutation(graphene.ObjectType):
     reassign_grievance = ReassignGrievance.Field()
     
     # Admin mutation
-    add_simple_department = AddSimpleDepartmentMutation.Field()  
+    add_simple_department = AddSimpleDepartmentMutation.Field()

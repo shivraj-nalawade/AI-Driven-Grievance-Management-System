@@ -210,23 +210,23 @@ class Grievance(models.Model):
         ordering = ['-submitted_at']
 
     def save(self, *args, **kwargs):
-        # 1. Generate Complaint ID if missing (e.g., GRV-202310-1234)
+        # Existing ID and Deadline logic 
         if not self.complaint_id:
             unique_str = str(uuid.uuid4().hex[:6]).upper()
             self.complaint_id = f"GRV-{timezone.now().strftime('%Y%m')}-{unique_str}"
         
-        # 2. Calculate Deadline automatically if not set
         if not self.deadline and self.department:
             days = self.department.default_resolution_days
             self.deadline = timezone.now() + timedelta(days=days)
-        elif not self.deadline:
-            # Default fallback if no department assigned yet (14 days)
-            self.deadline = timezone.now() + timedelta(days=14)
-            
-        super().save(*args, **kwargs)
 
-    def __str__(self):
-        return f"{self.complaint_id} - {self.subject}"
+        # NEW: Ensure resolved_at is set if status is changed to RESOLVED
+        if self.status == 'RESOLVED' and not self.resolved_at:
+            self.resolved_at = timezone.now()
+        # NEW: Clear resolved_at if status is moved back (e.g., Reopened by Admin)
+        elif self.status != 'RESOLVED':
+            self.resolved_at = None
+
+        super().save(*args, **kwargs)
 
 # 5. Attachments
 class GrievanceAttachment(models.Model):
@@ -234,7 +234,12 @@ class GrievanceAttachment(models.Model):
     file = models.FileField(upload_to='grievance_attachments/')
     uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
-    file_type = models.CharField(max_length=20)  # 'COMPLAINT' or 'RESOLUTION'
+    FILE_TYPE_CHOICES = [
+        ('COMPLAINT', 'Original Complaint'),
+        ('PROCESS', 'Process/Update Document'),
+        ('RESOLUTION', 'Final Resolution Doc'),
+    ]
+    file_type = models.CharField(max_length=20, choices=FILE_TYPE_CHOICES)
 
     class Meta:
         ordering = ['-uploaded_at']
