@@ -12,7 +12,7 @@ export default [
     route("user-management", "pages/UserManagement.tsx"),
     route("faq", "pages/FAQ.tsx"),
     route("officer", "pages/OfficerDashboard.tsx"),
+    route("officer/grievance/:id", "routes/officer/grievance.[id].tsx"),
   ]),
   route("*", "pages/NotFound.tsx"),
 ] satisfies RouteConfig;
-

@@ -6,21 +6,12 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
-<<<<<<< HEAD
-
-import { Provider } from "urql";
-import { useMemo } from "react";
-import { getUrqlClient } from "./lib/urqlClient";
-
-import type { Route } from "./+types/root";
-=======
 import { useEffect, useState } from "react";
 import { Provider } from "urql";
 
 import type { Route } from "./+types/root";
 import { I18nProvider, useI18n } from "./lib/i18n";
-import { urqlClient } from "./lib/urqlClient";
->>>>>>> main
+import { getUrqlClient } from "./lib/urqlClient";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -61,18 +52,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-<<<<<<< HEAD
-  const client = useMemo(() => {
-    if (typeof window === "undefined") return null;
-    return getUrqlClient();
-  }, []);
-
-  if (!client) return <Outlet />;
-
-=======
->>>>>>> main
   return (
-    <Provider value={urqlClient}>
+    <Provider value={getUrqlClient()}>
       <I18nProvider>
         <RuntimeErrorBanner />
         <Outlet />
@@ -81,12 +62,6 @@ export default function App() {
   );
 }
 
-<<<<<<< HEAD
-
-export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-=======
 function RuntimeErrorBanner() {
   const [message, setMessage] = useState<string | null>(null);
 
@@ -121,7 +96,6 @@ function ErrorBoundaryContent({ error }: Route.ErrorBoundaryProps) {
   const { t } = useI18n();
   let message = t("error.label");
   let details = t("error.fallbackMessage");
->>>>>>> main
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
