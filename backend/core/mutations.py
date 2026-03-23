@@ -3,7 +3,7 @@ import graphene
 from graphene_file_upload.scalars import Upload
 from graphql_jwt.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError, PermissionDenied
-from .permissions import officer_required, has_role
+from .permissions import officer_required, has_role, department_head_required
 from django.utils import timezone
 from .types import GrievanceInput, GrievanceType, DepartmentType, UserType
 from .models import Grievance, Category, StatusHistory, GrievanceAttachment, Department, UserProfile
@@ -256,7 +256,10 @@ class EscalateGrievance(graphene.Mutation):
 
 
 class AssignGrievance(graphene.Mutation):
-    """Authenticated mutation: Department head or admin assigns grievance to officer"""
+    """
+    Authenticated mutation: Dept Head or Admin assigns grievance to an officer.
+    Strictly enforces department boundaries and status transitions.
+    """
     class Arguments:
         grievance_id = graphene.ID(required=True)
         officer_id = graphene.ID(required=True)
@@ -266,64 +269,56 @@ class AssignGrievance(graphene.Mutation):
     success = graphene.Boolean()
     message = graphene.String()
     
-    @staticmethod
-    def mutate(root, info, grievance_id, officer_id, remarks):
+    @department_head_required # Replaces manual auth and role checks
+    def mutate(self, info, grievance_id, officer_id, remarks):
         user = info.context.user
         
-        # Check authentication
-        if not user.is_authenticated:
-            raise PermissionDenied("Authentication required")
-        
-        # Get user's profile
-        try:
-            user_profile = UserProfile.objects.get(user=user)
-        except UserProfile.DoesNotExist:
-            raise PermissionDenied("User profile not found")
-        
-        # Check permissions: Only DEPT_HEAD and SUPER_ADMIN can assign
-        if user_profile.role not in ['DEPT_HEAD', 'SUPER_ADMIN']:
-            raise PermissionDenied("Only department heads and admins can assign grievances")
-        
-        # Get grievance
+        # 1. Fetch Grievance
         try:
             grievance = Grievance.objects.get(id=grievance_id)
         except Grievance.DoesNotExist:
             raise Exception("Grievance not found")
         
-        # Check if user can assign this grievance
-        if user_profile.role == 'DEPT_HEAD':
-            # Department head can only assign grievances in their department
-            if grievance.department != user_profile.department:
-                raise PermissionDenied("You can only assign grievances in your department")
+        # 2. Fetch Admin/Head Profile for Dept Validation
+        head_profile = UserProfile.objects.get(user=user)
         
-        # Get officer to assign
+        # 3. Permission Check: Dept Head must stay in their department [cite: 180]
+        if head_profile.role == 'DEPT_HEAD' and grievance.department != head_profile.department:
+            raise PermissionDenied("You can only assign grievances within your own department.")
+        
+        # 4. Fetch and Validate Target Officer
         try:
-            officer = User.objects.get(id=officer_id)
+            target_officer = User.objects.get(id=officer_id)
             officer_profile = UserProfile.objects.get(
-                user=officer,
+                user=target_officer,
                 role='OFFICER',
                 department=grievance.department,
                 is_active=True
             )
         except (User.DoesNotExist, UserProfile.DoesNotExist):
-            raise Exception("Officer not found or not in this department")
+            raise Exception("Officer not found, inactive, or not in the correct department.")
         
-        # Assign grievance
-        grievance.assigned_to = officer
+        # 5. Perform Assignment and Auto-Update Status 
+        grievance.assigned_to = target_officer
+        
+        # Transition status if it's currently at the start of the pipeline
+        if grievance.status == 'SUBMITTED':
+            grievance.status = 'UNDER_REVIEW'
+        
         grievance.save()
         
-        # Create status history
+        # 6. Create Status History (Audit Trail) [cite: 122]
         StatusHistory.objects.create(
             grievance=grievance,
             status=grievance.status,
-            remarks=f"{remarks} by {user.username}",
+            remarks=f"{remarks}. Assigned to {target_officer.username} by {user.username}.",
             updated_by=user
         )
         
         return AssignGrievance(
             grievance=grievance,
             success=True,
-            message=f"Grievance assigned to {officer.username}"
+            message=f"Grievance {grievance.complaint_id} assigned to {target_officer.username}."
         )
 
 
