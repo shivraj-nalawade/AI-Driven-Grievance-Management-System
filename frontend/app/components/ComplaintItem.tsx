@@ -1,5 +1,6 @@
 import React from "react";
 import { useI18n } from "../lib/i18n";
+import { useNavigate } from "react-router";
 
 type Complaint = {
   id: string;
@@ -27,6 +28,8 @@ const statusColor = (s: string) => {
 
 const ComplaintItem: React.FC<{ complaint: Complaint }> = ({ complaint }) => {
   const { t } = useI18n();
+  const navigate = useNavigate(); // 2. Initialize Navigate
+
   const statusLabel =
     complaint.status === "open"
       ? t("complaint.status.open")
@@ -49,7 +52,7 @@ const ComplaintItem: React.FC<{ complaint: Complaint }> = ({ complaint }) => {
           <div>
             <div className="text-sm text-gray-500">{t("complaint.idLabel")}: <span className="font-medium text-gray-700">{complaint.id}</span></div>
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{complaint.title}</h3>
-            <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">{complaint.description}</div>
+            <div className="text-sm text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">{complaint.description}</div>
           </div>
 
           <div className="text-right">
@@ -61,8 +64,17 @@ const ComplaintItem: React.FC<{ complaint: Complaint }> = ({ complaint }) => {
         </div>
 
         <div className="mt-3 flex gap-2">
-          <button className="text-sm px-3 py-1 rounded bg-blue-50 text-blue-700">{t("complaint.view")}</button>
-          <button className="text-sm px-3 py-1 rounded bg-gray-50 dark:bg-gray-800 text-gray-700">{t("complaint.assign")}</button>
+          {/* 3. Add the onClick handler to the View button */}
+          <button 
+            onClick={() => navigate(`/officer/grievance/${complaint.id}`)}
+            className="text-sm px-3 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 transition-colors"
+          >
+            {t("complaint.view")}
+          </button>
+          
+          <button className="text-sm px-3 py-1 rounded bg-gray-50 dark:bg-gray-800 text-gray-700 hover:bg-gray-100 transition-colors">
+            {t("complaint.assign")}
+          </button>
         </div>
       </div>
     </div>

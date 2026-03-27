@@ -3,7 +3,7 @@ import StatsCard from "../components/StatsCard";
 import ChartComponent from "../components/ChartComponent";
 import FilterBar from "../components/FilterBar";
 import { useQuery } from "urql";
-import { GRIEVANCES_QUERY } from "../lib/queries";
+import { GET_GRIEVANCES } from "../lib/queries";
 import { useI18n } from "../lib/i18n";
 
 interface Grievance {
@@ -18,7 +18,7 @@ const AdminDashboard: React.FC = () => {
   const [dateTo, setDateTo] = useState<string>("");
 
   const [{ data, fetching }] = useQuery({
-    query: GRIEVANCES_QUERY,
+    query:  GET_GRIEVANCES ,
     variables: { limit: 10000, offset: 0 },
   });
 

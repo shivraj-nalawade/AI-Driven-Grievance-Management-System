@@ -39,6 +39,16 @@ class AttachmentType(DjangoObjectType):
         model = GrievanceAttachment
         fields = '__all__'
 
+    # Add a custom field to ensure we get a full URL
+    url = graphene.String()
+
+    def resolve_url(self, info):
+        if self.file:
+            # info.context is the HttpRequest object
+            # build_absolute_uri() turns '/media/photo.jpg' into 'http://127.0.0.1:8000/media/photo.jpg'
+            return info.context.build_absolute_uri(self.file.url)
+        return None
+
 
 # ------------------ STATUS HISTORY ------------------
 

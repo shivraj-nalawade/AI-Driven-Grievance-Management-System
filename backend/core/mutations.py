@@ -12,26 +12,78 @@ from .services import auto_assign_grievance
 from .validators import validate_mobile
 import uuid
 
+# class SubmitGrievance(graphene.Mutation):
+#     """Public mutation: Citizen submits complaint"""
+#     class Arguments:
+#         input = GrievanceInput(required=True)
+    
+#     grievance = graphene.Field(GrievanceType)
+    
+#     @staticmethod
+#     def mutate(root, info, input):
+#         # Validate mobile number
+#         # validate_mobile(input.citizen_mobile)
+        
+#         # Get category and department
+#         try:
+#             category = Category.objects.get(id=input.category_id)
+#             department = category.department
+#         except Category.DoesNotExist:
+#             raise Exception("Invalid category selected")
+        
+#         # Create grievance
+#         grievance = Grievance(
+#             citizen_name=input.citizen_name,
+#             citizen_mobile=input.citizen_mobile,
+#             citizen_email=input.citizen_email if hasattr(input, 'citizen_email') else None,
+#             subject=input.subject,
+#             description=input.description,
+#             category=category,
+#             department=department,
+#             status='SUBMITTED'
+#         )
+        
+#         # Generate complaint ID
+#         unique_str = str(uuid.uuid4().hex[:6]).upper()
+#         grievance.complaint_id = f"GRV-{timezone.now().strftime('%Y%m')}-{unique_str}"
+        
+#         grievance.save()
+        
+#         # Auto-assign grievance using round-robin algorithm
+#         success, message = auto_assign_grievance(grievance)
+#         if success:
+#             status_remarks = f"Complaint submitted and {message}"
+#         else:
+#             status_remarks = f"Complaint submitted. {message}"
+        
+#         # Create initial status history
+#         StatusHistory.objects.create(
+#             grievance=grievance,
+#             status='SUBMITTED',
+#             remarks=status_remarks,
+#             updated_by=None
+#         )
+        
+#         return SubmitGrievance(grievance=grievance)
+
 class SubmitGrievance(graphene.Mutation):
-    """Public mutation: Citizen submits complaint"""
+    """Public mutation: Citizen submits complaint with attachments"""
     class Arguments:
         input = GrievanceInput(required=True)
+        # This name MUST match the one in the mutate signature below
+        files = graphene.List(Upload) 
     
     grievance = graphene.Field(GrievanceType)
     
     @staticmethod
-    def mutate(root, info, input):
-        # Validate mobile number
-        # validate_mobile(input.citizen_mobile)
-        
-        # Get category and department
+    def mutate(root, info, input, files=None): # files matches Arguments
         try:
             category = Category.objects.get(id=input.category_id)
             department = category.department
         except Category.DoesNotExist:
             raise Exception("Invalid category selected")
         
-        # Create grievance
+        # 1. Create and Save Grievance First
         grievance = Grievance(
             citizen_name=input.citizen_name,
             citizen_mobile=input.citizen_mobile,
@@ -43,20 +95,25 @@ class SubmitGrievance(graphene.Mutation):
             status='SUBMITTED'
         )
         
-        # Generate complaint ID
         unique_str = str(uuid.uuid4().hex[:6]).upper()
         grievance.complaint_id = f"GRV-{timezone.now().strftime('%Y%m')}-{unique_str}"
-        
         grievance.save()
+
+        # 2. Handle File Uploads (GrievanceAttachment)
+        if files:
+            for f in files:
+                GrievanceAttachment.objects.create(
+                    grievance=grievance,
+                    file=f,
+                    file_type='Original Complaint', # Matches your Admin filter
+                    uploaded_at=timezone.now()
+                )
         
-        # Auto-assign grievance using round-robin algorithm
+        # 3. Auto-assign logic
         success, message = auto_assign_grievance(grievance)
-        if success:
-            status_remarks = f"Complaint submitted and {message}"
-        else:
-            status_remarks = f"Complaint submitted. {message}"
+        status_remarks = f"Complaint submitted and {message}" if success else f"Complaint submitted. {message}"
         
-        # Create initial status history
+        # 4. History Log
         StatusHistory.objects.create(
             grievance=grievance,
             status='SUBMITTED',
@@ -113,12 +170,12 @@ class SubmitFeedback(graphene.Mutation):
         return SubmitFeedback(grievance=grievance)
 
 class UpdateGrievanceStatus(graphene.Mutation):
-    """Authenticated mutation: Officer updates status with business rules"""
     class Arguments:
-        id = graphene.ID(required=True)
+        # Change this to 'id' but make it a String
+        id = graphene.String(required=True) 
         status = graphene.String(required=True)
         remarks = graphene.String(required=True)
-        resolution_summary = graphene.String() # Added for closure
+        resolution_summary = graphene.String()
         attachment = Upload()
 
     grievance = graphene.Field(GrievanceType)
@@ -126,14 +183,11 @@ class UpdateGrievanceStatus(graphene.Mutation):
     @classmethod
     @officer_required
     def mutate(cls, root, info, id, status, remarks, resolution_summary=None, attachment=None):
-        """
-        Updated for Day 12: Enforces state machine and mandatory resolution summaries.
-        """
+        # Now 'id' will contain the string 'GRV-202603-CF4503'
         user = info.context.user
-        
-        # 1. Fetch the grievance record
         try:
-            grievance = Grievance.objects.get(id=id)
+            # We search the complaint_id column using the 'id' variable
+            grievance = Grievance.objects.get(complaint_id=id)
         except Grievance.DoesNotExist:
             raise Exception("Grievance not found")
 
