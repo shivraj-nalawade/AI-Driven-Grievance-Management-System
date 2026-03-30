@@ -84,13 +84,13 @@ const Home: FC = () => {
                   <span className="material-symbols-outlined" aria-hidden="true">edit_square</span>
                   {t("home.hero.ctaLodge")}
                 </Link>
-                <button
-                  type="button"
-                  className="inline-flex items-center justify-center gap-2 bg-white border-2 border-gray-300 text-gray-900 font-bold px-8 py-4 rounded-xl hover:border-gray-400 transition-all focus-visible-ring touch-manipulation"
-                >
-                  <span className="material-symbols-outlined" aria-hidden="true">track_changes</span>
-                  {t("home.hero.ctaTrack")}
-                </button>
+                <Link
+                    to="/track"
+                    className="inline-flex items-center justify-center gap-2 bg-white border-2 border-gray-300 text-gray-900 font-bold px-8 py-4 rounded-xl hover:border-gray-400 transition-all focus-visible-ring touch-manipulation text-center"
+                  >
+                    <span className="material-symbols-outlined" aria-hidden="true">track_changes</span>
+                    {t("home.hero.ctaTrack")}
+                </Link>
               </div>
             </div>
 

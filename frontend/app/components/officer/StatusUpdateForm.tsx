@@ -1,6 +1,19 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { FileUploadPreview } from "./FileUploadPreview";
+import { useMutation, gql } from "urql"; // 1. Import URQL
+
+// 2. Define the real Mutation
+const UPDATE_STATUS_MUTATION = gql`
+  mutation UpdateStatus($id: String!, $status: String!, $remarks: String!) {
+    updateGrievanceStatus(id: $id, status: $status, remarks: $remarks) {
+      grievance {
+        id
+        status
+      }
+    }
+  }
+`;
 
 type StatusUpdateFormProps = {
   grievanceId: string;
@@ -23,9 +36,11 @@ export function StatusUpdateForm({
   const [status, setStatus] = useState<StatusOption>("UNDER_REVIEW");
   const [remarks, setRemarks] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // 3. Setup the mutation hook
+  const [updateResult, updateStatus] = useMutation(UPDATE_STATUS_MUTATION);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -37,23 +52,27 @@ export function StatusUpdateForm({
       return;
     }
 
-    setSubmitting(true);
     try {
-      // Mock async submission; to be replaced with real API integration.
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      // 4. CALL THE REAL BACKEND
+      const result = await updateStatus({
+        id: grievanceId,
+        status: status,
+        remarks: remarks,
+      });
 
-      setSuccessMessage("Status updated successfully.");
-      if (onSuccess) {
-        onSuccess();
+      if (result.error) {
+        setError("Backend Error: " + result.error.message);
+      } else {
+        setSuccessMessage("Status updated successfully in Database.");
+        setRemarks("");
+        setFile(null);
+        
+        if (onSuccess) {
+          onSuccess(); // This triggers the page reload in OfficerGrievanceDetail
+        }
       }
-
-      // Optionally reset remarks and file while keeping current status.
-      setRemarks("");
-      setFile(null);
-    } catch {
+    } catch (err) {
       setError("Failed to update status. Please try again.");
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -115,7 +134,7 @@ export function StatusUpdateForm({
             placeholder="Add details about the current status, actions taken, and next steps..."
           />
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Minimum 10 characters. Be specific and concise.
+            Minimum 10 characters.
           </p>
         </div>
 
@@ -123,12 +142,12 @@ export function StatusUpdateForm({
       </div>
 
       {error && (
-        <p className="text-xs font-medium text-red-500 dark:text-red-400">
+        <p className="text-xs font-medium text-red-500">
           {error}
         </p>
       )}
       {successMessage && (
-        <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+        <p className="text-xs font-medium text-emerald-600">
           {successMessage}
         </p>
       )}
@@ -136,16 +155,15 @@ export function StatusUpdateForm({
       <div className="flex justify-end">
         <button
           type="submit"
-          disabled={submitting}
+          disabled={updateResult.fetching}
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70 focus-visible-ring"
         >
-          {submitting && (
+          {updateResult.fetching && (
             <span className="inline-block size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
           )}
-          <span>{submitting ? "Updating..." : "Submit Update"}</span>
+          <span>{updateResult.fetching ? "Updating..." : "Submit Update"}</span>
         </button>
       </div>
     </form>
   );
 }
-

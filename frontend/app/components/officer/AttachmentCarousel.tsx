@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 type Attachment = {
   id: string;
   file: string;
+  url: string; // ✅ Absolute path from the Django resolver
 };
 
 type AttachmentCarouselProps = {
@@ -98,9 +99,12 @@ export function AttachmentCarousel({ attachments }: AttachmentCarouselProps) {
             ].join(" ")}
           >
             <img
-              src={attachment.file}
-              alt=""
+              src={attachment.url} // ✅ UPDATED: Changed from .file to .url
+              alt={`Attachment ${index + 1}`}
               className="h-full w-full object-cover"
+              onError={(e) => {
+                console.error("Image failed to load:", attachment.url);
+              }}
             />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-900/70 to-transparent px-2 py-1">
               <p className="truncate text-xs font-medium text-white">
@@ -124,8 +128,8 @@ export function AttachmentCarousel({ attachments }: AttachmentCarouselProps) {
             </button>
             <div className="mt-6 flex items-center justify-center">
               <img
-                src={attachments[previewIndex].file}
-                alt=""
+                src={attachments[previewIndex].url} // ✅ UPDATED: Changed from .file to .url
+                alt="Enlarged view"
                 className="max-h-[70vh] w-auto rounded-lg border border-slate-800 object-contain"
               />
             </div>
@@ -135,4 +139,3 @@ export function AttachmentCarousel({ attachments }: AttachmentCarouselProps) {
     </div>
   );
 }
-

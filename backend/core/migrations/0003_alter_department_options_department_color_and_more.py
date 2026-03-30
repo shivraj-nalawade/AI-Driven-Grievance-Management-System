@@ -15,11 +15,13 @@ class Migration(migrations.Migration):
             name='department',
             options={'ordering': ['display_order', 'name']},
         ),
+        
         migrations.AddField(
             model_name='department',
             name='color',
             field=models.CharField(default='blue', max_length=20),
         ),
+
         migrations.AddField(
             model_name='department',
             name='contact_email',

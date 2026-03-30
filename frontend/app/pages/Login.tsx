@@ -1,29 +1,42 @@
 import type { FC } from "react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router"; // Added useNavigate
+import { useMutation } from "urql"; // Added urql
 import { useI18n } from "../lib/i18n";
+import { LOGIN_MUTATION } from "../lib/mutations"; // Imported our new mutation
 
 const Login: FC = () => {
   const { t } = useI18n();
+  const navigate = useNavigate();
 
-  const [loading, setLoading] = useState(false);
+  // 1. Added State to track what the user types
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+  // 2. Setup the urql mutation hook
+  const [{ fetching: loading }, executeMutation] = useMutation(LOGIN_MUTATION);
 
-    // temporary login logic
-    setTimeout(() => {
-      setLoading(false);
-      setError(null);
-    }, 1000);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    // 3. Fire the real mutation to Django
+    const result = await executeMutation({ username, password });
+
+    if (result.error) {
+      // If Django rejects the password, show an error
+      setError("Invalid credentials. Please try again.");
+    } else if (result.data?.tokenAuth?.token) {
+      // 4. Success! Save the token and redirect to the dashboard
+      localStorage.setItem("token", result.data.tokenAuth.token);
+      navigate("/admin"); // Or wherever your main dashboard is
+    }
   };
 
   return (
     <div className="flex items-center justify-center min-h-[80vh] px-4">
       <div className="w-full max-w-md bg-white dark:bg-[#1e2327] rounded-2xl shadow-xl border border-gray-100 dark:border-gray-800 p-8">
-
         <div className="text-center mb-8">
           <Link
             to="/"
@@ -31,11 +44,9 @@ const Login: FC = () => {
           >
             <span className="material-symbols-outlined text-2xl">home</span>
           </Link>
-
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
             {t("login.title")}
           </h2>
-
           <p className="text-gray-500 text-sm mt-1">
             {t("login.subtitle")}
           </p>
@@ -48,17 +59,22 @@ const Login: FC = () => {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-
           <input
-            type="email"
-            placeholder={t("login.email")}
+            type="text" // Changed to text so you can use your Django superuser username
+            placeholder="Username or Email"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)} // Added binding
             className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-primary"
+            required
           />
 
           <input
             type="password"
             placeholder={t("login.password")}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)} // Added binding
             className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-primary"
+            required
           />
 
           <button
@@ -66,9 +82,8 @@ const Login: FC = () => {
             disabled={loading}
             className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold py-3 rounded-lg mt-6 transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {t("login.signIn")}
+            {loading ? "Signing in..." : t("login.signIn")}
           </button>
-
         </form>
 
         <div className="mt-6 text-center">
@@ -79,7 +94,6 @@ const Login: FC = () => {
             {t("nav.home")}
           </Link>
         </div>
-
       </div>
     </div>
   );
