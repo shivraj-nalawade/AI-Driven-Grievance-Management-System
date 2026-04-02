@@ -3,7 +3,8 @@ import StatsCard from "../components/StatsCard";
 import ChartComponent from "../components/ChartComponent";
 import FilterBar from "../components/FilterBar";
 import { useQuery } from "urql";
-import { GET_GRIEVANCES } from "../lib/queries";
+// import { GET_GRIEVANCES } from "../lib/queries";
+import { GET_DASHBOARD_STATS } from "../lib/queries";
 import { useI18n } from "../lib/i18n";
 
 interface Grievance {
@@ -18,10 +19,11 @@ const AdminDashboard: React.FC = () => {
   const [dateTo, setDateTo] = useState<string>("");
 
   const [{ data, fetching }] = useQuery({
-    query:  GET_GRIEVANCES ,
+    query:  GET_DASHBOARD_STATS ,
     variables: { limit: 10000, offset: 0 },
   });
-
+  // Access the new stats object from the backend
+  const statsData = data?.adminDashboardStats;
   const grievances: Grievance[] = data?.grievances ?? [];
 
   // Filter by date range
@@ -48,11 +50,19 @@ const AdminDashboard: React.FC = () => {
   }, [filteredGrievances]);
 
   // Status distribution data
-  const statusChart = [
-    { label: t("adminDashboard.stats.open"), value: stats.open },
-    { label: t("adminDashboard.stats.inProgress"), value: stats.inProgress },
-    { label: t("adminDashboard.stats.resolved"), value: stats.resolved },
-  ];
+  // REPLACE your old statusChart useMemo with this:
+const statusChart = useMemo(() => [
+  { label: t("adminDashboard.stats.open"), value: statsData?.pendingGrievances ?? 0 },
+  { label: t("adminDashboard.stats.inProgress"), value: statsData?.inProgressGrievances ?? 0 },
+  { label: t("adminDashboard.stats.resolved"), value: statsData?.resolvedGrievances ?? 0 },
+], [statsData, t]);
+
+// ADD a new memo for Department Breakdown (Optional but looks great)
+const deptChart = useMemo(() => 
+  statsData?.departmentBreakdown?.map((d: any) => ({
+    label: d.name,
+    value: d.totalCount
+  })) ?? [], [statsData]);
 
   // Monthly trend (mock data - would be from backend)
   const monthlyTrend = [
@@ -64,29 +74,11 @@ const AdminDashboard: React.FC = () => {
     { label: t("adminDashboard.month.jun"), value: stats.total },
   ];
 
-  const handleExport = () => {
-    const headers = [
-      t("adminDashboard.csv.id"),
-      t("adminDashboard.csv.status"),
-      t("adminDashboard.csv.createdAt"),
-    ];
-    const rows = filteredGrievances.map((g) => [
-      g.id,
-      g.status,
-      new Date(g.createdAt).toLocaleDateString(),
-    ]);
-
-    const csv =
-      [headers, ...rows].map((row) => row.join(",")).join("\n") +
-      "\n";
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `grievances-${new Date().toISOString().split("T")[0]}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
-  };
+  // Replace your entire handleExport function with this:
+const handleExport = () => {
+  // Directly trigger the Django file stream we created
+  window.location.href = "http://127.0.0.1:8000/api/reports/download/";
+};
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -113,37 +105,26 @@ const AdminDashboard: React.FC = () => {
           />
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatsCard
-            title={t("adminDashboard.stats.total")}
-            value={stats.total}
-            icon="description"
-            bgColor="bg-blue-50"
-            trend={{ value: 12, isPositive: true }}
-          />
-          <StatsCard
-            title={t("adminDashboard.stats.open")}
-            value={stats.open}
-            icon="flag"
-            bgColor="bg-red-50"
-            trend={{ value: 5, isPositive: false }}
-          />
-          <StatsCard
-            title={t("adminDashboard.stats.inProgress")}
-            value={stats.inProgress}
-            icon="schedule"
-            bgColor="bg-yellow-50"
-            trend={{ value: 8, isPositive: true }}
-          />
-          <StatsCard
-            title={t("adminDashboard.stats.resolved")}
-            value={stats.resolved}
-            icon="check_circle"
-            bgColor="bg-green-50"
-            trend={{ value: 15, isPositive: true }}
-          />
-        </div>
+        {/* Stats Cards Section */}
+<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+  <StatsCard
+    title={t("adminDashboard.stats.total")}
+    value={statsData?.totalGrievances ?? 0}
+    icon="description"
+    bgColor="bg-blue-50"
+    trend={{ value: 12, isPositive: true }}
+  />
+  
+  {/* Add a NEW card for Avg Resolution Time */}
+  <StatsCard
+    title="Avg Resolution"
+    value={`${statsData?.avgResolutionDays ?? 0} Days`}
+    icon="speed"
+    bgColor="bg-purple-50"
+  />
+
+  {/* Update Open and Resolved cards similarly using statsData.pendingGrievances, etc. */}
+</div>
 
         {/* Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

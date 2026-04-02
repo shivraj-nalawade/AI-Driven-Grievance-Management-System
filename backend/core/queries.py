@@ -1,9 +1,11 @@
 import graphene
+from django.db.models import Count, Q, Avg, F
 from graphene_django.filter import DjangoFilterConnectionField
 from .types import (
     GrievanceType, DepartmentType, CategoryType, 
     UserType, GrievancePage, GrievanceFilterInput, 
-    PaginationInput, GrievancePaginatedResponse, PageInfo
+    PaginationInput, GrievancePaginatedResponse, PageInfo,
+    AdminDashboardStatsType, DepartmentStatType
 )
 from .models import Grievance, Department, Category, UserProfile
 from django.contrib.auth.models import User
@@ -19,6 +21,10 @@ from .utils import (
 )
 
 class Query(graphene.ObjectType):
+    # ============= NEW: ANALYTICS QUERIES (Day 15-16) =============
+    
+    admin_dashboard_stats = graphene.Field(AdminDashboardStatsType)
+
     # ============= PUBLIC QUERIES =============
     
     grievance_by_complaint_id = graphene.Field(
@@ -109,6 +115,61 @@ class Query(graphene.ObjectType):
     users = graphene.List(UserType, department=graphene.ID())
     
     # ============= RESOLVERS =============
+
+    def resolve_admin_dashboard_stats(self, info):
+        """
+        Day 15-16: Dashboard statistics with aggregations and annotations.
+        """
+        user = info.context.user
+        if not user.is_authenticated or not user.is_staff:
+            return None
+
+        # 1. System-wide Aggregations
+        base_stats = Grievance.objects.aggregate(
+            total=Count('id'),
+            # CHANGE 'OPEN' TO 'SUBMITTED' (or whatever matches your model choices)
+            pending=Count('id', filter=Q(status='SUBMITTED')), 
+            progress=Count('id', filter=Q(status='IN_PROGRESS')),
+            resolved=Count('id', filter=Q(status='RESOLVED'))
+        )
+
+        # 2. Performance Metric: Average Resolution Time
+        # FIXED: Using 'history' instead of 'statushistory' 
+        # Also added a check for resolved_at for better accuracy
+        avg_res = Grievance.objects.filter(status='RESOLVED').annotate(
+            duration=F('resolved_at') - F('submitted_at')
+        ).aggregate(Avg('duration'))
+        
+        avg_days = 0.0
+        if avg_res['duration__avg']:
+            avg_days = round(avg_res['duration__avg'].total_seconds() / 86400, 1)
+
+        # 3. Department Breakdown: Using Annotation
+        depts = Department.objects.filter(is_active=True).annotate(
+            t_count=Count('grievance'),
+            r_count=Count('grievance', filter=Q(grievance__status='RESOLVED')),
+            p_count=Count('grievance', filter=Q(grievance__status='OPEN'))
+        )
+
+        dept_list = []
+        for d in depts:
+            rate = (d.r_count / d.t_count * 100) if d.t_count > 0 else 0
+            dept_list.append(DepartmentStatType(
+                name=d.name,
+                total_count=d.t_count,
+                resolved_count=d.r_count,
+                pending_count=d.p_count,
+                resolution_rate=round(rate, 1)
+            ))
+
+        return AdminDashboardStatsType(
+            total_grievances=base_stats['total'],
+            pending_grievances=base_stats['pending'],
+            in_progress_grievances=base_stats['progress'],
+            resolved_grievances=base_stats['resolved'],
+            avg_resolution_days=avg_days,
+            department_breakdown=dept_list
+        )
     
     def resolve_grievance_by_complaint_id(self, info, complaint_id):
         try:

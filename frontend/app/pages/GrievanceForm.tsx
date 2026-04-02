@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { useMutation } from 'urql';
+import { useMutation, useQuery } from 'urql'; // ✅ Added useQuery
 import { SUBMIT_GRIEVANCE_MUTATION } from '../lib/mutations';
+import { GET_DEPARTMENTS } from '../lib/queries'; // ✅ Added import
 
 type Step = 'identity' | 'details' | 'review' | 'success';
 
@@ -31,6 +32,10 @@ const GrievanceForm: React.FC = () => {
   });
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
 
+  // ✅ Fetch departments from database
+  const [{ data: deptData, fetching: loadingDepts }] = useQuery({ query: GET_DEPARTMENTS });
+  const departments = deptData?.departments || [];
+
   const [{ fetching }, executeMutation] = useMutation(SUBMIT_GRIEVANCE_MUTATION);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -42,38 +47,6 @@ const GrievanceForm: React.FC = () => {
     setFormData(prev => ({ ...prev, department: dept }));
   };
 
-  // const handleNext = async () => {
-  //   if (currentStep === 'identity') {
-  //     if (!formData.fullName || !formData.mobile) return alert("Please fill identity details");
-  //     setCurrentStep('details');
-  //   } else if (currentStep === 'details') {
-  //     if (!formData.department || !formData.subject) return alert("Please select a department and subject");
-  //     setCurrentStep('review');
-  //   } else if (currentStep === 'review') {
-  //     const getDepartmentId = (deptSlug: string) => {
-  //       const map: Record<string, string> = {
-  //         water: "1", sanitation: "2", roads: "3", electricity: "4", traffic: "5", other: "6"
-  //       };
-  //       return map[deptSlug] || "1";
-  //     };
-
-  //     const result = await executeMutation({
-  //       input: {
-  //         citizenName: formData.fullName,
-  //         citizenMobile: formData.mobile,
-  //         citizenEmail: formData.email,
-  //         subject: formData.subject,
-  //         description: `Location: ${formData.location} \n\n ${formData.description}`,
-  //         categoryId: getDepartmentId(formData.department)
-  //       }
-  //     });
-
-  //     if (result.data?.submitGrievance?.grievance) {
-  //       setFormData(prev => ({ ...prev, grievanceId: result.data.submitGrievance.grievance.complaintId }));
-  //       setCurrentStep('success');
-  //     }
-  //   }
-  // };
   const handleNext = async () => {
     if (currentStep === 'identity') {
       if (!formData.fullName || !formData.mobile) return alert("Please fill identity details");
@@ -83,14 +56,10 @@ const GrievanceForm: React.FC = () => {
       setCurrentStep('review');
     } else if (currentStep === 'review') {
       
-      const getDepartmentId = (deptSlug: string) => {
-        const map: Record<string, string> = {
-          water: "1", sanitation: "2", roads: "3", electricity: "4", traffic: "5", other: "6"
-        };
-        return map[deptSlug] || "1";
-      };
+      // ✅ Find actual ID from the dynamic departments list
+      const selectedDeptObj = departments.find((d: any) => d.slug === formData.department);
+      const finalCategoryId = selectedDeptObj?.id || "1";
 
-      // ✅ 1. Extract raw File objects from the state for the multi-part upload
       const filesToUpload = uploadedFiles.map(f => f.file);
 
       const result = await executeMutation({
@@ -100,16 +69,14 @@ const GrievanceForm: React.FC = () => {
           citizenEmail: formData.email,
           subject: formData.subject,
           description: `Location: ${formData.location} \n\n ${formData.description}`,
-          categoryId: getDepartmentId(formData.department)
+          categoryId: finalCategoryId
         },
-        // ✅ 2. Pass files as a separate TOP-LEVEL argument (not inside input)
         files: filesToUpload 
       });
 
       if (result.error) {
         alert("Submission failed: " + result.error.message);
       } else if (result.data?.submitGrievance?.grievance) {
-        // ✅ 3. Capture the 'complaintId' (GRV-...) string instead of the internal ID
         const realId = result.data.submitGrievance.grievance.complaintId;
         setFormData(prev => ({ ...prev, grievanceId: realId }));
         setCurrentStep('success');
@@ -144,10 +111,6 @@ const GrievanceForm: React.FC = () => {
     return 100;
   };
 
-  const departmentIcons: { [key: string]: string } = {
-    sanitation: 'delete', roads: 'add_road', water: 'water_drop', electricity: 'bolt', traffic: 'traffic', other: 'more_horiz',
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-inter">
       <header className="bg-white border-b border-slate-200 p-4 sticky top-0 z-10">
@@ -163,7 +126,6 @@ const GrievanceForm: React.FC = () => {
       </header>
 
       <main className="flex-grow w-full max-w-4xl mx-auto px-4 py-10 mb-20">
-        {/* Step Indicator */}
         <div className="relative flex justify-between mb-12 max-w-xl mx-auto">
           <div className="absolute top-5 left-0 w-full h-0.5 bg-slate-200 -z-0">
              <div className="h-full bg-cyan-500 transition-all duration-500" style={{width: `${getStepProgress()}%`}}></div>
@@ -183,7 +145,6 @@ const GrievanceForm: React.FC = () => {
           })}
         </div>
 
-        {/* Content Card */}
         <div className="bg-white rounded-[2rem] shadow-xl border border-slate-200 p-8 sm:p-12 overflow-hidden">
           {currentStep === 'identity' && (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
@@ -199,13 +160,18 @@ const GrievanceForm: React.FC = () => {
           {currentStep === 'details' && (
             <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                {Object.keys(departmentIcons).map(dept => (
-                  <div key={dept} onClick={() => handleDepartmentChange(dept)}
-                    className={`p-6 rounded-2xl border-2 cursor-pointer transition-all text-center ${formData.department === dept ? 'border-cyan-500 bg-cyan-50 text-cyan-600 shadow-lg shadow-cyan-500/10' : 'border-slate-50 bg-slate-50 text-slate-400 hover:border-slate-200'}`}>
-                    <span className="material-symbols-outlined text-3xl mb-1">{departmentIcons[dept]}</span>
-                    <p className="text-[10px] font-black uppercase tracking-widest">{dept}</p>
-                  </div>
-                ))}
+                {/* ✅ Dynamic Department Mapping */}
+                {loadingDepts ? (
+                  <p className="col-span-full text-center py-10 text-slate-400">Loading departments...</p>
+                ) : (
+                  departments.map((dept: any) => (
+                    <div key={dept.id} onClick={() => handleDepartmentChange(dept.slug)}
+                      className={`p-6 rounded-2xl border-2 cursor-pointer transition-all text-center ${formData.department === dept.slug ? 'border-cyan-500 bg-cyan-50 text-cyan-600 shadow-lg shadow-cyan-500/10' : 'border-slate-50 bg-slate-50 text-slate-400 hover:border-slate-200'}`}>
+                      <span className="material-symbols-outlined text-3xl mb-1">{dept.icon || 'help_center'}</span>
+                      <p className="text-[10px] font-black uppercase tracking-widest">{dept.name}</p>
+                    </div>
+                  ))
+                )}
               </div>
 
               <div className="space-y-4">
@@ -217,7 +183,6 @@ const GrievanceForm: React.FC = () => {
                   className="w-full border border-slate-200 rounded-2xl p-4 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 outline-none bg-white shadow-sm resize-none" />
               </div>
 
-              {/* RESTORED DOCUMENT UPLOAD SECTION */}
               <div className="border-2 border-dashed border-slate-200 rounded-[2rem] p-8 text-center bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer group"
                 onClick={() => fileInputRef.current?.click()}>
                 <input type="file" ref={fileInputRef} hidden multiple onChange={(e) => handleFileUpload(e.target.files)} />

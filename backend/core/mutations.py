@@ -458,37 +458,91 @@ class SimpleDepartmentInput(graphene.InputObjectType):
     contact_phone = graphene.String(default_value="1800-11-2200")
 
 class AddSimpleDepartmentMutation(graphene.Mutation):
-    """Add a new department with minimal information"""
+    """Add a new department: Restricted strictly to SUPER_ADMIN role"""
     class Arguments:
         input = SimpleDepartmentInput(required=True)
     
     department = graphene.Field(DepartmentType)
     
-    @login_required
-    @permission_required('core.add_department')
+    @login_required # Ensures user is logged in
     def mutate(self, info, input):
+        user = info.context.user
+        
+        # 🛡️ 1. ROLE-BASED ACCESS CONTROL (Day 15-16 Logic)
         try:
-            # Auto-generate slug from name
+            profile = UserProfile.objects.get(user=user)
+            if profile.role != 'SUPER_ADMIN':
+                raise PermissionDenied("Access Denied: Only Super Admins can create departments.")
+        except UserProfile.DoesNotExist:
+            raise PermissionDenied("User profile not found. Access denied.")
+
+        try:
             from django.utils.text import slugify
             
+            # 🛡️ 2. CHECK FOR EXISTING SLUG (Avoid duplicates)
+            generated_slug = slugify(input.name)
+            if Department.objects.filter(slug=generated_slug).exists():
+                raise ValidationError(f"A department with slug '{generated_slug}' already exists.")
+
+            # 3. CREATE THE DEPARTMENT
             department = Department.objects.create(
                 name=input.name,
-                slug=slugify(input.name),
+                slug=generated_slug,
                 short_description=input.short_description,
-                description=f"Department for {input.name.lower()} related services.",
-                icon='fa-building',  # Default icon
-                color='blue',  # Default color
-                default_resolution_days=30,
+                description=f"Official Department for {input.name}.",
+                icon='account_balance',  # Consistent default icon for Material Symbols
+                color='#0891b2',         # Standard cyan theme color
                 contact_phone=input.contact_phone,
-                contact_email=f"{slugify(input.name)}@municipal.gov.in",
+                contact_email=f"{generated_slug}@municipal.gov.in",
                 is_active=True,
-                display_order=Department.objects.count() + 1  # Add at end
+                display_order=Department.objects.count() + 1
             )
             
             return AddSimpleDepartmentMutation(department=department)
             
         except Exception as e:
-            raise ValidationError(f"Error creating department: {str(e)}")
+            # Catch specific errors or return generic failure
+            raise Exception(f"Failed to create department: {str(e)}")
+
+
+
+class CreateUserMutation(graphene.Mutation):
+    class Arguments:
+        username = graphene.String(required=True)
+        email = graphene.String(required=True)
+        password = graphene.String(required=True)
+        role = graphene.String(required=True) # 'SUPER_ADMIN', 'DEPT_HEAD', or 'OFFICER'
+        department_id = graphene.ID()
+
+    user = graphene.Field(UserType)
+
+    @login_required
+    def mutate(self, info, username, email, password, role, department_id=None):
+        admin_user = info.context.user
+        # Check if requester is Super Admin
+        admin_profile = UserProfile.objects.get(user=admin_user)
+        if admin_profile.role != 'SUPER_ADMIN':
+            raise Exception("Only Super Admins can add system users.")
+
+        # 1. Create the Base Django User
+        user = User.objects.create_user(
+            username=username,
+            email=email,
+            password=password,
+            is_staff=True # System users should generally have staff access
+        )
+
+        # 2. Create the UserProfile
+        UserProfile.objects.create(
+            user=user,
+            role=role,
+            department_id=department_id,
+            is_active=True
+        )
+
+        return CreateUserMutation(user=user)
+    
+
 
 class Mutation(graphene.ObjectType):
     # Public mutations
@@ -503,3 +557,5 @@ class Mutation(graphene.ObjectType):
     
     # Admin mutation
     add_simple_department = AddSimpleDepartmentMutation.Field()
+
+    create_user = CreateUserMutation.Field()

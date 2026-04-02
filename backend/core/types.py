@@ -10,18 +10,64 @@ from django.utils import timezone
 
 # ------------------ USER ------------------
 
+# ------------------ USER ------------------
+
 class UserType(DjangoObjectType):
+    # ✅ 1. Add these explicit fields to support your React query
+    role = graphene.String()
+    department = graphene.Field(lambda: DepartmentType) # Use lambda to avoid circular import issues
+    date_joined = graphene.DateTime()
+
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'first_name', 'last_name')
+        # ✅ 2. Keep the standard fields you already had
+        fields = ("id", "username", "email", "is_staff", "is_active", "date_joined")
 
+    # ✅ 3. Resolver for role: Fetches from the linked UserProfile
+    def resolve_role(self, info):
+        try:
+            return self.userprofile.role
+        except Exception:
+            return "CITIZEN" # Fallback if no profile exists
+
+    # ✅ 4. Resolver for department: Fetches from the linked UserProfile
+    def resolve_department(self, info):
+        try:
+            return self.userprofile.department
+        except Exception:
+            return None
+
+    # ✅ 5. Handle the createdAt vs date_joined naming
+    def resolve_created_at(self, info):
+        return self.date_joined
+
+# ------------------ DEPARTMENT ------------------
 
 # ------------------ DEPARTMENT ------------------
 
 class DepartmentType(DjangoObjectType):
+    # ✅ 1. Add an explicit field for the head's name
+    head = graphene.String()
+
     class Meta:
         model = Department
         fields = '__all__'
+
+    # ✅ 2. Resolver to find the User associated as DEPT_HEAD for this department
+    def resolve_head(self, info):
+        try:
+            # We look for a UserProfile that matches this department and has the correct role
+            head_profile = UserProfile.objects.filter(
+                department=self, 
+                role='DEPT_HEAD'
+            ).select_related('user').first()
+            
+            if head_profile:
+                # Return the username or full name of the user
+                return head_profile.user.username
+            return "N/A"
+        except Exception:
+            return "N/A"
 
 
 # ------------------ CATEGORY ------------------
@@ -147,3 +193,29 @@ class PageInfo(graphene.ObjectType):
     items_per_page = graphene.Int()
     has_next = graphene.Boolean()
     has_previous = graphene.Boolean()
+
+
+
+# ------------------ ANALYTICS & STATS ------------------
+
+class DepartmentStatType(graphene.ObjectType):
+    """Breakdown of grievances per department"""
+    name = graphene.String()
+    total_count = graphene.Int()
+    resolved_count = graphene.Int()
+    pending_count = graphene.Int()
+    resolution_rate = graphene.Float()
+
+class AdminDashboardStatsType(graphene.ObjectType):
+    """Main stats object for the Admin Dashboard"""
+    total_grievances = graphene.Int()
+    pending_grievances = graphene.Int()
+    in_progress_grievances = graphene.Int()
+    resolved_grievances = graphene.Int()
+    
+    # Advanced Aggregations
+    avg_resolution_days = graphene.Float()
+    department_breakdown = graphene.List(DepartmentStatType)
+    
+    # Weekly Trend Data (for charts)
+    weekly_trend = graphene.List(graphene.Int)
