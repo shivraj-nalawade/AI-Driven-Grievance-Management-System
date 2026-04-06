@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.http import HttpResponseForbidden
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe # Added for safe static HTML
 from django.utils import timezone
 from .models import (
     Department, Category, UserProfile, Grievance, 
@@ -50,7 +51,6 @@ class DepartmentFilter(admin.SimpleListFilter):
 # 1. Department
 @admin.register(Department)
 class DepartmentAdmin(admin.ModelAdmin):
-    # 'code' was removed from models, so we remove it here
     list_display = ('name', 'default_resolution_days', 'is_active')
     search_fields = ('name',)
 
@@ -59,6 +59,8 @@ class DepartmentAdmin(admin.ModelAdmin):
 class CategoryAdmin(admin.ModelAdmin):
     list_display = ('name', 'department', 'status_badge')
     list_filter = ('department', ActiveFilter)
+    # PERFORMANCE: Join department table
+    list_select_related = ('department',)
     search_fields = ('name',)
     fieldsets = (
         ('Basic Information', {
@@ -94,27 +96,10 @@ class CategoryAdmin(admin.ModelAdmin):
 class UserProfileAdmin(admin.ModelAdmin):
     list_display = ('user', 'role_badge', 'department', 'mobile', 'status_badge')
     list_filter = ('role', 'department', ActiveFilter)
+    # PERFORMANCE: Join user and department
+    list_select_related = ('user', 'department')
     search_fields = ('user__username', 'user__email', 'mobile')
-    # readonly_fields = ('user', 'user_email', 'user_last_login')
-    # fieldsets = (
-    #     ('User Information', {
-    #         'fields': ('user', 'user_email', 'user_last_login')
-    #     }),
-    #     ('Profile Details', {
-    #         'fields': ('mobile', 'role', 'department', 'is_active')
-    #     }),
-    # )
-
-    # ADD THIS TEMPORARY FIELDSET (so 'user' is editable):
     fields = ('user', 'mobile', 'role', 'department', 'is_active')
-
-    def user_email(self, obj):
-        return obj.user.email
-    user_email.short_description = 'Email'
-
-    def user_last_login(self, obj):
-        return obj.user.last_login
-    user_last_login.short_description = 'Last Login'
 
     def role_badge(self, obj):
         colors = {
@@ -144,21 +129,16 @@ class UserProfileAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return has_role(request.user, 'SUPER_ADMIN')
 
-    # def get_queryset(self, request):
-    #     qs = super().get_queryset(request)
-    #     if has_role(request.user, 'SUPER_ADMIN'):
-    #         return qs
-    #     if has_role(request.user, 'DEPT_HEAD'):
-    #         profile = request.user.userprofile
-    #         return qs.filter(department=profile.department)
-    #     return qs.filter(user=request.user)
-
 
 # 4. Grievance
 @admin.register(Grievance)
 class GrievanceAdmin(admin.ModelAdmin):
     list_display = ('complaint_id', 'subject', 'citizen_name', 'status_badge', 'department', 'deadline_badge', 'assigned_to')
     list_filter = ('status', DepartmentFilter, 'category', 'submitted_at')
+    
+    # PERFORMANCE: Major optimization for large lists
+    list_select_related = ('department', 'category', 'assigned_to')
+    
     search_fields = ('complaint_id', 'citizen_mobile', 'citizen_email', 'subject')
     readonly_fields = ('complaint_id', 'submitted_at', 'deadline', 'grievance_info')
     fieldsets = (
@@ -211,17 +191,17 @@ class GrievanceAdmin(admin.ModelAdmin):
     status_badge.short_description = 'Status'
 
     def deadline_badge(self, obj):
-        from django.utils import timezone
+        """FIXED: Corrected format_html usage to prevent TypeError"""
         if not obj.deadline:
-            return format_html('<span style="color: gray;">No deadline</span>')
+            return mark_safe('<span style="color: gray;">No deadline</span>')
         
         if obj.deadline < timezone.now() and obj.status not in ['RESOLVED', 'CLOSED']:
-            return format_html(
-                '<span style="color: red; font-weight: bold;">OVERDUE</span>'
-            )
+            return mark_safe('<span style="color: red; font-weight: bold;">OVERDUE</span>')
         
         days_left = (obj.deadline - timezone.now()).days
         color = 'orange' if days_left <= 5 else 'green'
+        
+        # Pass variables correctly as arguments
         return format_html(
             '<span style="color: {};">{} days</span>',
             color,
@@ -237,8 +217,7 @@ class GrievanceAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         """Filter grievances based on user role"""
-        from .models import Grievance
-        qs = Grievance.objects.all()
+        qs = super().get_queryset(request)
         
         if has_role(request.user, 'SUPER_ADMIN'):
             return qs
@@ -253,43 +232,51 @@ class GrievanceAdmin(admin.ModelAdmin):
         return qs.none()
 
     def save_model(self, request, obj, form, change):
-        """Auto-assign grievance to next officer in round-robin (if not already assigned)"""
-        # If grievance is not assigned and being created, auto-assign it
-        if not obj.assigned_to and not change:  # change=False means it's a new object
+        if not obj.assigned_to and not change:
             from .services import auto_assign_grievance
-            auto_assign_grievance(obj)  # This will save the object internally
+            auto_assign_grievance(obj)
         else:
             super().save_model(request, obj, form, change)
 
 
-# 5. Other Models (with basic permissions)
+# 5. Other Models
 @admin.register(GrievanceAttachment)
 class GrievanceAttachmentAdmin(admin.ModelAdmin):
     list_display = ('grievance', 'file_type', 'uploaded_by', 'uploaded_at')
+    # PERFORMANCE: Optimization
+    list_select_related = ('grievance', 'uploaded_by')
     list_filter = ('file_type', 'uploaded_at')
     search_fields = ('grievance__complaint_id',)
     readonly_fields = ('uploaded_at', 'uploaded_by')
 
-    def has_add_permission(self, request):
-        return has_role(request.user, 'SUPER_ADMIN', 'DEPT_HEAD', 'OFFICER')
-
-    def has_delete_permission(self, request, obj=None):
-        return has_role(request.user, 'SUPER_ADMIN')
-
-
 @admin.register(StatusHistory)
 class StatusHistoryAdmin(admin.ModelAdmin):
     list_display = ('grievance', 'status', 'updated_by', 'updated_at')
+    
+    # PERFORMANCE: Optimization from Day 19-21
+    list_select_related = ('grievance', 'updated_by')
+    
     list_filter = ('status', 'updated_at')
     search_fields = ('grievance__complaint_id', 'remarks')
-    readonly_fields = ('updated_at', 'updated_by', 'grievance', 'status', 'remarks')
 
+    # SECURITY: Prevent manual entry, editing, or deletion
     def has_add_permission(self, request):
+        """No one can manually create a status history record."""
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        """No one can edit an existing history record."""
         return False
 
     def has_delete_permission(self, request, obj=None):
+        """No one can delete history (prevents covering tracks)."""
         return False
 
+    # SECURITY: Make all fields read-only in the detail view
+    def get_readonly_fields(self, request, obj=None):
+        if obj: # If the object exists, make everything read-only
+            return [field.name for field in self.model._meta.fields]
+        return super().get_readonly_fields(request, obj)
 
 @admin.register(NotificationLog)
 class NotificationLogAdmin(admin.ModelAdmin):
@@ -298,26 +285,10 @@ class NotificationLogAdmin(admin.ModelAdmin):
     search_fields = ('recipient', 'message')
     readonly_fields = ('sent_at', 'notification_type', 'recipient', 'message', 'status', 'error_message')
 
-    def has_add_permission(self, request):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
 @admin.register(DepartmentService)
 class DepartmentServiceAdmin(admin.ModelAdmin):
     list_display = ('title', 'department', 'is_active', 'display_order')
+    # PERFORMANCE: Optimization
+    list_select_related = ('department',)
     list_filter = ('department', 'is_active')
     search_fields = ('title', 'description')
-    fieldsets = (
-        ('Service Information', {
-            'fields': ('title', 'department', 'description')
-        }),
-        ('Display', {
-            'fields': ('is_active', 'display_order')
-        }),
-    )
-
-    def has_delete_permission(self, request, obj=None):
-        return has_role(request.user, 'SUPER_ADMIN')
