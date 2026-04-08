@@ -190,3 +190,24 @@ MEDIA_URL = '/media/'
 
 # Absolute filesystem path to the directory that will hold user-uploaded files
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+# --- Email Configuration (Brevo SMTP) ---
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp-relay.brevo.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = 'prkport.04@gmail.com' 
+EMAIL_HOST_PASSWORD = 'REDACTED_SECRET' # Use the NEW key from Brevo
+
+# --- SMS Configuration (MSG91) ---
+MSG91_AUTH_KEY = 'your-newly-generated-msg91-auth-key'
+MSG91_SENDER_ID = 'GRVFLW'
+MSG91_FLOW_ID = 'your-msg91-flow-id'
+
+# --- Celery & Redis Configuration ---
+CELERY_BROKER_URL = 'redis://localhost:6380/0'
+CELERY_RESULT_BACKEND = 'redis://localhost:6380/0'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE

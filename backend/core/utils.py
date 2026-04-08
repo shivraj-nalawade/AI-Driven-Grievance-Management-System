@@ -6,6 +6,13 @@ from django.db.models import QuerySet, Q, Model
 from django.utils import timezone
 from datetime import timedelta
 
+# Added for Week 3 Notifications
+import requests
+import json
+from django.conf import settings
+from django.core.mail import send_mail
+from .models import NotificationLog
+
 T = TypeVar('T', bound=Model)
 
 
@@ -163,23 +170,6 @@ def filter_grievances(
 ) -> QuerySet:
     """
     Apply comprehensive filtering to a grievance queryset.
-    
-    Args:
-        queryset: Initial QuerySet
-        status: List of statuses to filter by
-        category_ids: List of category IDs to filter by
-        department_ids: List of department IDs to filter by
-        assigned_to_id: User ID to filter by assignment
-        search_query: Text search across complaint_id, citizen_name, subject, description
-        date_from: Filter grievances submitted after this date
-        date_to: Filter grievances submitted before this date
-        include_overdue: If True, only show overdue grievances
-        include_unassigned: If True, only show unassigned grievances
-        min_rating: Only show grievances with rating >= this value
-        sort_by: Field to sort by (default: '-submitted_at')
-    
-    Returns:
-        Filtered and sorted QuerySet
     """
     filters = GrievanceFilterOptions()
     filters.status = status or []
@@ -188,7 +178,7 @@ def filter_grievances(
     filters.assigned_to_id = assigned_to_id
     filters.search_query = search_query
     filters.date_from = date_from
-    filters.date_to = date_to
+    filters.filters.date_to = date_to
     filters.include_overdue = include_overdue
     filters.include_unassigned = include_unassigned
     filters.min_rating = min_rating
@@ -222,9 +212,6 @@ def filter_and_paginate_grievances(
 ) -> PaginatedResult:
     """
     Combine filtering and pagination in one operation.
-    
-    Returns:
-        PaginatedResult with filtered grievances
     """
     filtered_qs = filter_grievances(
         queryset,
@@ -342,3 +329,76 @@ def get_high_rated_grievances(
         min_rating=min_rating,
         sort_by='-citizen_rating'
     )
+
+# ============= NOTIFICATION ENGINE (WEEK 3) =============
+
+class NotificationService:
+    """
+    Service layer to handle all outgoing communications.
+    Logs every attempt for audit trails[cite: 197, 204].
+    """
+    
+    @staticmethod
+    def send_sms(recipient_mobile: str, message: str, grievance=None):
+        """Sends SMS via MSG91 Flow API [cite: 72, 202]"""
+        log = NotificationLog.objects.create(
+            notification_type='SMS',
+            recipient=recipient_mobile,
+            message=message,
+            status='PENDING',
+            grievance=grievance
+        )
+
+        url = "https://api.msg91.com/api/v5/flow/"
+        payload = {
+            "template_id": settings.MSG91_FLOW_ID,
+            "sender": settings.MSG91_SENDER_ID,
+            "mobiles": f"91{recipient_mobile}",
+            "var": message 
+        }
+        headers = {
+            "authkey": settings.MSG91_AUTH_KEY,
+            "content-type": "application/json"
+        }
+
+        try:
+            response = requests.post(url, data=json.dumps(payload), headers=headers)
+            if response.status_code == 200:
+                log.status = 'SENT'
+            else:
+                log.status = 'FAILED'
+                log.error_message = response.text
+        except Exception as e:
+            log.status = 'FAILED'
+            log.error_message = str(e)
+        
+        log.save()
+        return log.status == 'SENT'
+
+    @staticmethod
+    def send_email(recipient_email: str, subject: str, message: str, grievance=None):
+        """Sends Email via SMTP (Brevo configured) [cite: 128, 203]"""
+        log = NotificationLog.objects.create(
+            notification_type='EMAIL',
+            recipient=recipient_email,
+            subject=subject,
+            message=message,
+            status='PENDING',
+            grievance=grievance
+        )
+
+        try:
+            send_mail(
+                subject,
+                message,
+                settings.EMAIL_HOST_USER,
+                [recipient_email],
+                fail_silently=False,
+            )
+            log.status = 'SENT'
+        except Exception as e:
+            log.status = 'FAILED'
+            log.error_message = str(e)
+        
+        log.save()
+        return log.status == 'SENT'
