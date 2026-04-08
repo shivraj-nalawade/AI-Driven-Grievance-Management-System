@@ -216,8 +216,6 @@ class EscalateGrievance(graphene.Mutation):
             updated_by=user
         )
 
-        # 6. WEEK 3: Internal Escalation Alert (Handed to task or kept as utility if preferred)
-        # Note: If you want this to be backgrounded as well, you can delay a generic email task here.
         dept_head = UserProfile.objects.filter(department=grievance.department, role='DEPT_HEAD', is_active=True).first()
         if dept_head:
             NotificationService.send_email(
@@ -349,32 +347,83 @@ class SimpleDepartmentInput(graphene.InputObjectType):
     contact_phone = graphene.String(default_value="1800-11-2200")
 
 class AddSimpleDepartmentMutation(graphene.Mutation):
+    """Add a new department: Restricted strictly to SUPER_ADMIN role"""
     class Arguments:
         input = SimpleDepartmentInput(required=True)
     
     department = graphene.Field(DepartmentType)
     
-    @login_required
-    @permission_required('core.add_department')
+    @login_required 
     def mutate(self, info, input):
+        user = info.context.user
+        
+        # 🛡️ 1. ROLE-BASED ACCESS CONTROL (Day 15-16 Logic)
+        try:
+            profile = UserProfile.objects.get(user=user)
+            if profile.role != 'SUPER_ADMIN':
+                raise PermissionDenied("Access Denied: Only Super Admins can create departments.")
+        except UserProfile.DoesNotExist:
+            raise PermissionDenied("User profile not found. Access denied.")
+
         try:
             from django.utils.text import slugify
+            
+            # 🛡️ 2. CHECK FOR EXISTING SLUG (Avoid duplicates)
+            generated_slug = slugify(input.name)
+            if Department.objects.filter(slug=generated_slug).exists():
+                raise ValidationError(f"A department with slug '{generated_slug}' already exists.")
+
+            # 3. CREATE THE DEPARTMENT (Using Colleague's Theme Colors and Icons)
             department = Department.objects.create(
                 name=input.name,
-                slug=slugify(input.name),
+                slug=generated_slug,
                 short_description=input.short_description,
-                description=f"Department for {input.name.lower()} related services.",
-                icon='fa-building',
-                color='blue',
+                description=f"Official Department for {input.name}.",
+                icon='account_balance',  
+                color='#0891b2',         
                 default_resolution_days=30,
                 contact_phone=input.contact_phone,
-                contact_email=f"{slugify(input.name)}@municipal.gov.in",
+                contact_email=f"{generated_slug}@municipal.gov.in",
                 is_active=True,
                 display_order=Department.objects.count() + 1
             )
             return AddSimpleDepartmentMutation(department=department)
         except Exception as e:
-            raise ValidationError(f"Error creating department: {str(e)}")
+            raise Exception(f"Failed to create department: {str(e)}")
+
+class CreateUserMutation(graphene.Mutation):
+    """Admin-only: Create system users (Super Admin only)"""
+    class Arguments:
+        username = graphene.String(required=True)
+        email = graphene.String(required=True)
+        password = graphene.String(required=True)
+        role = graphene.String(required=True) 
+        department_id = graphene.ID()
+
+    user = graphene.Field(UserType)
+
+    @login_required
+    def mutate(self, info, username, email, password, role, department_id=None):
+        admin_user = info.context.user
+        admin_profile = UserProfile.objects.get(user=admin_user)
+        if admin_profile.role != 'SUPER_ADMIN':
+            raise Exception("Only Super Admins can add system users.")
+
+        user = User.objects.create_user(
+            username=username,
+            email=email,
+            password=password,
+            is_staff=True 
+        )
+
+        UserProfile.objects.create(
+            user=user,
+            role=role,
+            department_id=department_id,
+            is_active=True
+        )
+
+        return CreateUserMutation(user=user)
 
 class Mutation(graphene.ObjectType):
     submit_grievance = SubmitGrievance.Field()
@@ -383,4 +432,7 @@ class Mutation(graphene.ObjectType):
     escalate_grievance = EscalateGrievance.Field()
     assign_grievance = AssignGrievance.Field()
     reassign_grievance = ReassignGrievance.Field()
+    
+    # Admin mutations (Combined)
     add_simple_department = AddSimpleDepartmentMutation.Field()
+    create_user = CreateUserMutation.Field()

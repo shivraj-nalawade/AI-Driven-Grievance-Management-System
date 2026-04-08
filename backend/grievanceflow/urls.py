@@ -20,13 +20,16 @@ from graphene_file_upload.django import FileUploadGraphQLView
 from django.views.decorators.csrf import csrf_exempt
 from django.conf import settings
 from django.conf.urls.static import static
-
+from core.views import download_grievances_report, export_users_csv
 urlpatterns = [
     path('admin/', admin.site.urls),
     path(
         'graphql/',
         csrf_exempt(FileUploadGraphQLView.as_view(graphiql=True)) 
     ),
+
+    path('api/reports/download/', download_grievances_report, name='download_report'),
+    path('api/reports/users/', export_users_csv, name='export_users'),
 ]
 
 # This block serves media files during development
