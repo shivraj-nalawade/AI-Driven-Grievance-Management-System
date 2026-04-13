@@ -4,25 +4,30 @@ from .models import Grievance
 
 @shared_task
 def send_registration_notifications_task(grievance_id):
-    """
-    Background task to send initial registration SMS and Email.
-    """
     try:
         grievance = Grievance.objects.get(id=grievance_id)
         
-        # 1. Send SMS
-        sms_msg = f"Grievance Registered. ID: {grievance.complaint_id}. We will resolve it soon. -GrievanceFlow"
-        NotificationService.send_sms(grievance.citizen_mobile, sms_msg, grievance=grievance)
-        
-        # 2. Send Email if available
+        # 1. Trigger Email
         if grievance.citizen_email:
-            subject = f"Grievance Registered: {grievance.complaint_id}"
-            NotificationService.send_email(grievance.citizen_email, subject, sms_msg, grievance=grievance)
+            NotificationService.send_email(
+                grievance.citizen_email, 
+                f"Registered: {grievance.complaint_id}",
+                f"Your grievance {grievance.complaint_id} is received.",
+                grievance=grievance
+            )
+        
+        # 2. Trigger WhatsApp (CRITICAL: Mobile comes from the grievance object)
+        if grievance.citizen_mobile:
+            NotificationService.send_whatsapp(
+                grievance.citizen_mobile, 
+                grievance=grievance
+            )
             
-        return f"Notifications sent for {grievance.complaint_id}"
-    except Grievance.DoesNotExist:
-        return "Grievance not found"
-
+        return f"All notifications (Email/WA) processed for {grievance.complaint_id}"
+        
+    except Exception as e:
+        print(f"TASK ERROR: {str(e)}")
+        return str(e)
 @shared_task
 def send_status_update_notification_task(grievance_id, status, remarks):
     """
