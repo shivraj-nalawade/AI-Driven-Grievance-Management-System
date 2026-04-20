@@ -10,7 +10,7 @@ from datetime import timedelta
 import requests
 import json
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMessage, send_mail
 from .models import NotificationLog
 
 T = TypeVar('T', bound=Model)
@@ -333,14 +333,9 @@ def get_high_rated_grievances(
 # ============= NOTIFICATION ENGINE (WEEK 3) =============
 
 class NotificationService:
-    """
-    Service layer to handle all outgoing communications.
-    Logs every attempt for audit trails[cite: 197, 204].
-    """
-    
     @staticmethod
     def send_sms(recipient_mobile: str, message: str, grievance=None):
-        """Sends SMS via MSG91 Flow API [cite: 72, 202]"""
+        """Sends SMS via MSG91 Flow API"""
         log = NotificationLog.objects.create(
             notification_type='SMS',
             recipient=recipient_mobile,
@@ -349,6 +344,7 @@ class NotificationService:
             grievance=grievance
         )
 
+        # To stop MSG91 from sending during local testing, you can comment the block below
         url = "https://api.msg91.com/api/v5/flow/"
         payload = {
             "template_id": settings.MSG91_FLOW_ID,
@@ -377,7 +373,7 @@ class NotificationService:
 
     @staticmethod
     def send_email(recipient_email: str, subject: str, message: str, grievance=None):
-        """Sends Email via SMTP (Brevo configured) [cite: 128, 203]"""
+        """Sends Email via Gmail SMTP"""
         log = NotificationLog.objects.create(
             notification_type='EMAIL',
             recipient=recipient_email,
@@ -388,17 +384,76 @@ class NotificationService:
         )
 
         try:
-            send_mail(
-                subject,
-                message,
-                settings.EMAIL_HOST_USER,
-                [recipient_email],
-                fail_silently=False,
+            # Using EmailMessage for better header control
+            email = EmailMessage(
+                subject=subject,
+                body=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[recipient_email],
             )
+            email.send(fail_silently=False)
             log.status = 'SENT'
         except Exception as e:
             log.status = 'FAILED'
             log.error_message = str(e)
+            print(f"SMTP Error: {e}") # Debugging in console
+        
+        log.save()
+        return log.status == 'SENT'
+    
+    @staticmethod
+    def send_whatsapp(recipient_mobile: str, grievance=None):
+        """Sends WhatsApp message via Meta Cloud API using 'hello_world' template"""
+        
+        # CLEANER: Meta wants exactly '91' + '10-digit-number'
+        # This removes any '+', '-', or extra '91' if already present
+        clean_number = str(recipient_mobile).replace('+', '').strip()
+        if not clean_number.startswith('91'):
+            clean_number = f"91{clean_number}"
+        
+        # If the number is now 9191..., fix it
+        if clean_number.startswith('9191'):
+            clean_number = clean_number[2:]
+
+        log = NotificationLog.objects.create(
+            notification_type='WHATSAPP',
+            recipient=clean_number,
+            message="Meta: hello_world template",
+            status='PENDING',
+            grievance=grievance
+        )
+
+        url = f"https://graph.facebook.com/{settings.WHATSAPP_VERSION}/{settings.WHATSAPP_PHONE_ID}/messages"
+        headers = {
+            "Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}",
+            "Content-Type": "application/json"
+        }
+        
+        payload = {
+            "messaging_product": "whatsapp",
+            "to": clean_number,
+            "type": "template",
+            "template": {
+                "name": "hello_world",
+                "language": {"code": "en_US"}
+            }
+        }
+
+        try:
+            print(f"DEBUG: Attempting WhatsApp to {clean_number}...") # Watch Celery Term
+            response = requests.post(url, headers=headers, json=payload, timeout=10)
+            
+            if response.status_code == 200:
+                log.status = 'SENT'
+                print("DEBUG: WhatsApp Success!")
+            else:
+                log.status = 'FAILED'
+                log.error_message = response.text
+                print(f"DEBUG: WhatsApp Failed: {response.text}")
+        except Exception as e:
+            log.status = 'FAILED'
+            log.error_message = str(e)
+            print(f"DEBUG: WhatsApp Exception: {str(e)}")
         
         log.save()
         return log.status == 'SENT'

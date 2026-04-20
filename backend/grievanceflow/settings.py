@@ -123,7 +123,7 @@ DATABASES = {
         'USER': config('DB_USER', default='postgres'),
         'PASSWORD': config('DB_PASSWORD', default='postgres'),
         'HOST': config('DB_HOST', default='127.0.0.1'),
-        'PORT': config('DB_PORT', default='5432'), 
+        'PORT': config('DB_PORT', default='5433'), 
     }
 }
 
@@ -191,18 +191,29 @@ MEDIA_URL = '/media/'
 # Absolute filesystem path to the directory that will hold user-uploaded files
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
-# --- Email Configuration (Brevo SMTP) ---
+
+# # --- Email Configuration (Brevo SMTP) ---
+# EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+# EMAIL_HOST = 'smtp-relay.brevo.com'
+# EMAIL_PORT = 587
+# EMAIL_USE_TLS = True
+# EMAIL_HOST_USER = 'prkport.04@gmail.com' 
+# EMAIL_HOST_PASSWORD = 'REDACTED_SECRET' # Use the NEW key from Brevo
+
+# # --- SMS Configuration (MSG91) ---
+# MSG91_AUTH_KEY = 'your-newly-generated-msg91-auth-key'
+# MSG91_SENDER_ID = 'GRVFLW'
+# MSG91_FLOW_ID = 'your-msg91-flow-id'
+
+# --- Email Configuration (Switching to Gmail SMTP) ---
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp-relay.brevo.com'
+EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = 'prkport.04@gmail.com' 
-EMAIL_HOST_PASSWORD = 'REDACTED_SECRET' # Use the NEW key from Brevo
-
-# --- SMS Configuration (MSG91) ---
-MSG91_AUTH_KEY = 'your-newly-generated-msg91-auth-key'
-MSG91_SENDER_ID = 'GRVFLW'
-MSG91_FLOW_ID = 'your-msg91-flow-id'
+EMAIL_HOST_USER = 'priteshpurkar.17@gmail.com' 
+# PASTE THE 16-CHARACTER APP PASSWORD BELOW
+EMAIL_HOST_PASSWORD = 'xmgnqikbaatnnesx' 
+DEFAULT_FROM_EMAIL = f"GMS Portal <{EMAIL_HOST_USER}>"
 
 # --- Celery & Redis Configuration ---
 CELERY_BROKER_URL = 'redis://localhost:6380/0'
@@ -211,3 +222,9 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
+
+# --- WhatsApp Configuration (Meta Cloud API) ---
+WHATSAPP_ACCESS_TOKEN = 'EAAZALqenHUZBsBRMes4wa1lxTirLgvfnoGUZAljewUfaNSn350pEwZCZCezBDbDHnqStq6sO1qGrARGFiRLNWRfVfkvPLgPUU46fJ8TB3iSp1RPlHEzlZB6bZCmvO5upEnV35QdnquGMgHG1QBEUZA3LIbXqEZCbptiyFvBs69LrZB55U9deocYZCHAsaWT2UWnpM7yLg9nyQtx2JcfFsxFL09DpUB9lbW1bkcPbgV2jYDns5TZBPMJDZCMUqKHop6ZAFBCLBYNxeAC8jGyKt9jmQYt5tm'
+#WHATSAPP_PHONE_NUMBER = '919322770715'
+WHATSAPP_PHONE_ID = '1129008433619302'
+WHATSAPP_VERSION = 'v25.0'  # Your Image 2 shows v25.0 in the URL
