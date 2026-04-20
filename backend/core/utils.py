@@ -8,6 +8,13 @@ from django.utils import timezone
 from datetime import timedelta
 from django.core.cache import cache
 
+# Added for Week 3 Notifications
+import requests
+import json
+from django.conf import settings
+from django.core.mail import EmailMessage, send_mail
+from .models import NotificationLog
+
 T = TypeVar('T', bound=Model)
 
 
@@ -164,7 +171,10 @@ def filter_grievances(
 ) -> QuerySet:
     """
     Apply comprehensive filtering to a grievance queryset.
+<<<<<<< HEAD
     Optimized with select_related to prevent N+1 queries.
+=======
+>>>>>>> main
     """
     filters = GrievanceFilterOptions()
     filters.status = status or []
@@ -173,7 +183,7 @@ def filter_grievances(
     filters.assigned_to_id = assigned_to_id
     filters.search_query = search_query
     filters.date_from = date_from
-    filters.date_to = date_to
+    filters.filters.date_to = date_to
     filters.include_overdue = include_overdue
     filters.include_unassigned = include_unassigned
     filters.min_rating = min_rating
@@ -196,8 +206,29 @@ def filter_and_paginate_grievances(
     per_page: int = 20,
     **kwargs
 ) -> PaginatedResult:
+<<<<<<< HEAD
     """Combine filtering and pagination in one operation."""
     filtered_qs = filter_grievances(queryset, **kwargs)
+=======
+    """
+    Combine filtering and pagination in one operation.
+    """
+    filtered_qs = filter_grievances(
+        queryset,
+        status=status,
+        category_ids=category_ids,
+        department_ids=department_ids,
+        assigned_to_id=assigned_to_id,
+        search_query=search_query,
+        date_from=date_from,
+        date_to=date_to,
+        include_overdue=include_overdue,
+        include_unassigned=include_unassigned,
+        min_rating=min_rating,
+        sort_by=sort_by
+    )
+    
+>>>>>>> main
     return paginate_queryset(filtered_qs, page, per_page)
 
 
@@ -300,6 +331,7 @@ def get_high_rated_grievances(
         sort_by='-citizen_rating'
     )
 
+<<<<<<< HEAD
 
 # ============= CACHING UTILITIES =============
 
@@ -323,3 +355,132 @@ def get_cached_dashboard_stats(user_id: int) -> Dict[str, int]:
         cache.set(cache_key, stats, 600)  # 600 seconds = 10 mins
         
     return stats
+=======
+# ============= NOTIFICATION ENGINE (WEEK 3) =============
+
+class NotificationService:
+    @staticmethod
+    def send_sms(recipient_mobile: str, message: str, grievance=None):
+        """Sends SMS via MSG91 Flow API"""
+        log = NotificationLog.objects.create(
+            notification_type='SMS',
+            recipient=recipient_mobile,
+            message=message,
+            status='PENDING',
+            grievance=grievance
+        )
+
+        # To stop MSG91 from sending during local testing, you can comment the block below
+        url = "https://api.msg91.com/api/v5/flow/"
+        payload = {
+            "template_id": settings.MSG91_FLOW_ID,
+            "sender": settings.MSG91_SENDER_ID,
+            "mobiles": f"91{recipient_mobile}",
+            "var": message 
+        }
+        headers = {
+            "authkey": settings.MSG91_AUTH_KEY,
+            "content-type": "application/json"
+        }
+
+        try:
+            response = requests.post(url, data=json.dumps(payload), headers=headers)
+            if response.status_code == 200:
+                log.status = 'SENT'
+            else:
+                log.status = 'FAILED'
+                log.error_message = response.text
+        except Exception as e:
+            log.status = 'FAILED'
+            log.error_message = str(e)
+        
+        log.save()
+        return log.status == 'SENT'
+
+    @staticmethod
+    def send_email(recipient_email: str, subject: str, message: str, grievance=None):
+        """Sends Email via Gmail SMTP"""
+        log = NotificationLog.objects.create(
+            notification_type='EMAIL',
+            recipient=recipient_email,
+            subject=subject,
+            message=message,
+            status='PENDING',
+            grievance=grievance
+        )
+
+        try:
+            # Using EmailMessage for better header control
+            email = EmailMessage(
+                subject=subject,
+                body=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[recipient_email],
+            )
+            email.send(fail_silently=False)
+            log.status = 'SENT'
+        except Exception as e:
+            log.status = 'FAILED'
+            log.error_message = str(e)
+            print(f"SMTP Error: {e}") # Debugging in console
+        
+        log.save()
+        return log.status == 'SENT'
+    
+    @staticmethod
+    def send_whatsapp(recipient_mobile: str, grievance=None):
+        """Sends WhatsApp message via Meta Cloud API using 'hello_world' template"""
+        
+        # CLEANER: Meta wants exactly '91' + '10-digit-number'
+        # This removes any '+', '-', or extra '91' if already present
+        clean_number = str(recipient_mobile).replace('+', '').strip()
+        if not clean_number.startswith('91'):
+            clean_number = f"91{clean_number}"
+        
+        # If the number is now 9191..., fix it
+        if clean_number.startswith('9191'):
+            clean_number = clean_number[2:]
+
+        log = NotificationLog.objects.create(
+            notification_type='WHATSAPP',
+            recipient=clean_number,
+            message="Meta: hello_world template",
+            status='PENDING',
+            grievance=grievance
+        )
+
+        url = f"https://graph.facebook.com/{settings.WHATSAPP_VERSION}/{settings.WHATSAPP_PHONE_ID}/messages"
+        headers = {
+            "Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}",
+            "Content-Type": "application/json"
+        }
+        
+        payload = {
+            "messaging_product": "whatsapp",
+            "to": clean_number,
+            "type": "template",
+            "template": {
+                "name": "hello_world",
+                "language": {"code": "en_US"}
+            }
+        }
+
+        try:
+            print(f"DEBUG: Attempting WhatsApp to {clean_number}...") # Watch Celery Term
+            response = requests.post(url, headers=headers, json=payload, timeout=10)
+            
+            if response.status_code == 200:
+                log.status = 'SENT'
+                print("DEBUG: WhatsApp Success!")
+            else:
+                log.status = 'FAILED'
+                log.error_message = response.text
+                print(f"DEBUG: WhatsApp Failed: {response.text}")
+        except Exception as e:
+            log.status = 'FAILED'
+            log.error_message = str(e)
+            print(f"DEBUG: WhatsApp Exception: {str(e)}")
+        
+        log.save()
+        return log.status == 'SENT'
+>>>>>>> main

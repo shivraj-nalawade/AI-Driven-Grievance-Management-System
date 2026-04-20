@@ -1,8 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQuery } from 'urql'; // ✅ Added useQuery
-import { SUBMIT_GRIEVANCE_MUTATION } from '../lib/mutations';
-import { GET_DEPARTMENTS } from '../lib/queries'; // ✅ Added import
+import { SUBMIT_GRIEVANCE_MUTATION, GET_DEPARTMENTS } from '../lib/queries';
 
 type Step = 'identity' | 'details' | 'review' | 'success';
 

@@ -13,10 +13,8 @@ export default [
     route("faq", "pages/FAQ.tsx"),
     route("officer", "pages/OfficerDashboard.tsx"),
     route("officer/grievance/:id", "routes/officer/grievance.[id].tsx"),
-    
-    // ✅ ADDED THIS LINE: 
-    // This maps the URL "/track" to your new file
-    route("track", "pages/TrackStatus.tsx"), 
+    route("track", "pages/TrackStatus.tsx"),
+    route("feedback", "pages/FeedbackPage.tsx"),
   ]),
   route("*", "pages/NotFound.tsx"),
 ] satisfies RouteConfig;

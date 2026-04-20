@@ -7,4 +7,4 @@ export * from "./common";
 export * from "./form";
 
 // Layout components
-export * from "./layout";
+export * from "./Layout";
