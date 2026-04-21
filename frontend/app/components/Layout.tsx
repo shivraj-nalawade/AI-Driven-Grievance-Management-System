@@ -3,6 +3,7 @@ import { Outlet } from "react-router";
 import Header from "./Header";
 import Footer from "./Footer";
 import { I18nProvider, useI18n } from "../lib/i18n";
+import { ErrorBoundary } from "./common";
 
 const LayoutContent: FC = () => {
   const { t, locale } = useI18n();
@@ -18,7 +19,11 @@ const LayoutContent: FC = () => {
 
       <main id="main-content" className="flex-grow" data-locale={locale}>
         <div key={locale}>
-          <Outlet />
+          <ErrorBoundary>
+            <div className="motion-safe-fade-in">
+              <Outlet />
+            </div>
+          </ErrorBoundary>
         </div>
       </main>
 
