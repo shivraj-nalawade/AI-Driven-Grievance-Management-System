@@ -46,6 +46,27 @@ const OfficerDashboard: React.FC = () => {
   const [dateTo, setDateTo] = useState<string>("");
   const [search, setSearch] = useState<string>("");
 
+  // ✅ NEW: Handle CSV Download
+  const handleDownloadReport = () => {
+  // 1. Force the IP to 127.0.0.1 to match your Admin Login session
+  const exportUrl = "http://127.0.0.1:8000/api/reports/download/";
+
+  // 2. Use the "Hidden Anchor" method. 
+  // This is better than window.open because it handles the download stream 
+  // and session headers more reliably in modern browsers.
+  const link = document.createElement('a');
+  link.href = exportUrl;
+  
+  // This tells the browser to download instead of navigate
+  link.setAttribute('download', `Grievance_Report_${new Date().toLocaleDateString()}.csv`);
+  
+  // Ensure the browser sees this as a top-level request so it sends cookies
+  link.target = "_blank"; 
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
   // 2. THE HOOK: Translating "Open" (UI) to "SUBMITTED" (Backend)
   const [{ data, fetching, error }] = useQuery({
     query: GET_MY_GRIEVANCES,
@@ -53,7 +74,6 @@ const OfficerDashboard: React.FC = () => {
       status: useMemo(() => {
         const s = statusFilter.toUpperCase();
         if (s === "ALL" || s === "") return null;
-        // The magic bridge: Map 'OPEN' from dropdown to 'SUBMITTED' in Database
         if (s === "OPEN") return "SUBMITTED";
         return s;
       }, [statusFilter])
@@ -67,8 +87,6 @@ const OfficerDashboard: React.FC = () => {
     
     return results.map((g: any) => {
       let uiStatus: Complaint["status"] = "open";
-      
-      // Mapping logic to match your CSS classes/Badges
       const dbStatus = g.status.toUpperCase();
       if (dbStatus === "SUBMITTED") uiStatus = "open";
       if (dbStatus === "IN_PROGRESS" || dbStatus === "UNDER_REVIEW") uiStatus = "in_progress";
@@ -86,7 +104,7 @@ const OfficerDashboard: React.FC = () => {
     });
   }, [data]);
 
-  // Frontend-side Filtering (for search and dates)
+  // Frontend-side Filtering
   const filtered = useMemo(() => {
     if (!grievances) return [];
     return grievances
@@ -121,9 +139,26 @@ const OfficerDashboard: React.FC = () => {
   return (
     <div className="container mx-auto p-6 text-slate-50">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Officer Dashboard</h1>
-        <div className="text-sm text-slate-400">
-          Total complaints: <strong>{total}</strong>
+        <div>
+          <h1 className="text-2xl font-bold">Officer Dashboard</h1>
+          <p className="text-sm text-slate-400">Track and manage department grievances</p>
+        </div>
+
+        <div className="flex items-center gap-4">
+          {/* ✅ NEW: Download Button */}
+          <button 
+            onClick={handleDownloadReport}
+            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-emerald-900/20 active:scale-95 group"
+          >
+            <span className="material-symbols-outlined text-xl group-hover:rotate-12 transition-transform">
+              file_download
+            </span>
+            Export CSV
+          </button>
+
+          <div className="text-sm text-slate-400 bg-slate-800/50 border border-slate-700 px-4 py-2.5 rounded-xl">
+            Total complaints: <strong>{total}</strong>
+          </div>
         </div>
       </div>
 

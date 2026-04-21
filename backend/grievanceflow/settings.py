@@ -33,6 +33,10 @@ DEBUG = True
 
 ALLOWED_HOSTS = []
 
+# ADD THIS LINE HERE:
+INTERNAL_IPS = [
+    '127.0.0.1',
+]
 
 # Application definition
 
@@ -49,12 +53,15 @@ INSTALLED_APPS = [
     'corsheaders',
 
     'django_filters',
+
+    'debug_toolbar',
     
     # Local apps
     'core',
 ]
 
 MIDDLEWARE = [
+    'debug_toolbar.middleware.DebugToolbarMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -191,6 +198,15 @@ MEDIA_URL = '/media/'
 # Absolute filesystem path to the directory that will hold user-uploaded files
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
+<<<<<<< HEAD
+# Add this at the very end of settings.py
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'unique-snowflake',
+    }
+}
+=======
 
 # # --- Email Configuration (Brevo SMTP) ---
 # EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
@@ -228,3 +244,4 @@ WHATSAPP_ACCESS_TOKEN = 'EAAZALqenHUZBsBRMes4wa1lxTirLgvfnoGUZAljewUfaNSn350pEwZ
 #WHATSAPP_PHONE_NUMBER = '919322770715'
 WHATSAPP_PHONE_ID = '1129008433619302'
 WHATSAPP_VERSION = 'v25.0'  # Your Image 2 shows v25.0 in the URL
+>>>>>>> main

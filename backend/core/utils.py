@@ -1,10 +1,12 @@
 """
 Pagination and filtering utilities for grievance management system
+Optimized for performance with select_related and caching.
 """
 from typing import TypeVar, Generic, List, Dict, Any, Tuple
 from django.db.models import QuerySet, Q, Model
 from django.utils import timezone
 from datetime import timedelta
+from django.core.cache import cache
 
 # Added for Week 3 Notifications
 import requests
@@ -68,19 +70,19 @@ def paginate_queryset(
 ) -> PaginatedResult:
     """
     Paginate a Django QuerySet and return a PaginatedResult object.
-    
-    Args:
-        queryset: Django QuerySet to paginate
-        page: Page number (1-indexed)
-        per_page: Number of items per page
-    
-    Returns:
-        PaginatedResult object with results and pagination metadata
     """
     pagination = PaginationParams(page, per_page)
+    
+    # Efficiently count without fetching rows
     total_count = queryset.count()
+    
     offset = pagination.get_offset()
     limit = pagination.get_limit()
+    
+    # PERFORMANCE OPTIMIZATION: Ensure related fields are fetched in one join
+    # before converting the queryset to a list (which hits the DB).
+    if hasattr(queryset.model, 'complaint_id'):
+        queryset = queryset.select_related('department', 'category', 'assigned_to')
     
     results = list(queryset[offset:offset + limit])
     
@@ -138,7 +140,6 @@ class GrievanceFilterOptions:
             q &= Q(submitted_at__gte=self.date_from)
         
         if self.date_to:
-            # Include the entire day
             date_to_end = self.date_to.replace(hour=23, minute=59, second=59)
             q &= Q(submitted_at__lte=date_to_end)
         
@@ -170,6 +171,10 @@ def filter_grievances(
 ) -> QuerySet:
     """
     Apply comprehensive filtering to a grievance queryset.
+<<<<<<< HEAD
+    Optimized with select_related to prevent N+1 queries.
+=======
+>>>>>>> main
     """
     filters = GrievanceFilterOptions()
     filters.status = status or []
@@ -185,9 +190,10 @@ def filter_grievances(
     filters.sort_by = sort_by
     
     q = filters.build_filter_q()
-    queryset = queryset.filter(q)
     
-    # Apply sorting
+    # PERFORMANCE OPTIMIZATION: Combine joins in the filter step
+    queryset = queryset.filter(q).select_related('department', 'category', 'assigned_to')
+    
     if sort_by:
         queryset = queryset.order_by(sort_by)
     
@@ -198,18 +204,12 @@ def filter_and_paginate_grievances(
     queryset: QuerySet,
     page: int = 1,
     per_page: int = 20,
-    status: List[str] = None,
-    category_ids: List[int] = None,
-    department_ids: List[int] = None,
-    assigned_to_id: int = None,
-    search_query: str = None,
-    date_from: timezone.datetime = None,
-    date_to: timezone.datetime = None,
-    include_overdue: bool = False,
-    include_unassigned: bool = False,
-    min_rating: int = None,
-    sort_by: str = '-submitted_at'
+    **kwargs
 ) -> PaginatedResult:
+<<<<<<< HEAD
+    """Combine filtering and pagination in one operation."""
+    filtered_qs = filter_grievances(queryset, **kwargs)
+=======
     """
     Combine filtering and pagination in one operation.
     """
@@ -228,6 +228,7 @@ def filter_and_paginate_grievances(
         sort_by=sort_by
     )
     
+>>>>>>> main
     return paginate_queryset(filtered_qs, page, per_page)
 
 
@@ -241,7 +242,7 @@ def get_dept_head_grievances(
     status: List[str] = None,
     sort_by: str = '-submitted_at'
 ) -> PaginatedResult:
-    """Get all grievances for a department head (all grievances in their department)"""
+    """Get all grievances for a department head"""
     return filter_and_paginate_grievances(
         queryset.filter(department_id=department_id),
         page=page,
@@ -330,6 +331,31 @@ def get_high_rated_grievances(
         sort_by='-citizen_rating'
     )
 
+<<<<<<< HEAD
+
+# ============= CACHING UTILITIES =============
+
+def get_cached_dashboard_stats(user_id: int) -> Dict[str, int]:
+    """
+    Fetches dashboard statistics from cache if available.
+    Expires in 10 minutes to maintain performance.
+    """
+    cache_key = f"grievance_stats_user_{user_id}"
+    stats = cache.get(cache_key)
+    
+    if not stats:
+        from .models import Grievance
+        # Filter stats based on user if they aren't Super Admin
+        # This is a generic count placeholder; you can refine logic
+        stats = {
+            'total': Grievance.objects.count(),
+            'resolved': Grievance.objects.filter(status='RESOLVED').count(),
+            'pending': Grievance.objects.filter(status__in=['SUBMITTED', 'IN_PROGRESS']).count(),
+        }
+        cache.set(cache_key, stats, 600)  # 600 seconds = 10 mins
+        
+    return stats
+=======
 # ============= NOTIFICATION ENGINE (WEEK 3) =============
 
 class NotificationService:
@@ -457,3 +483,4 @@ class NotificationService:
         
         log.save()
         return log.status == 'SENT'
+>>>>>>> main
