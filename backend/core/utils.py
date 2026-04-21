@@ -171,10 +171,7 @@ def filter_grievances(
 ) -> QuerySet:
     """
     Apply comprehensive filtering to a grievance queryset.
-<<<<<<< HEAD
     Optimized with select_related to prevent N+1 queries.
-=======
->>>>>>> main
     """
     filters = GrievanceFilterOptions()
     filters.status = status or []
@@ -183,7 +180,7 @@ def filter_grievances(
     filters.assigned_to_id = assigned_to_id
     filters.search_query = search_query
     filters.date_from = date_from
-    filters.filters.date_to = date_to
+    filters.date_to = date_to
     filters.include_overdue = include_overdue
     filters.include_unassigned = include_unassigned
     filters.min_rating = min_rating
@@ -206,29 +203,8 @@ def filter_and_paginate_grievances(
     per_page: int = 20,
     **kwargs
 ) -> PaginatedResult:
-<<<<<<< HEAD
     """Combine filtering and pagination in one operation."""
     filtered_qs = filter_grievances(queryset, **kwargs)
-=======
-    """
-    Combine filtering and pagination in one operation.
-    """
-    filtered_qs = filter_grievances(
-        queryset,
-        status=status,
-        category_ids=category_ids,
-        department_ids=department_ids,
-        assigned_to_id=assigned_to_id,
-        search_query=search_query,
-        date_from=date_from,
-        date_to=date_to,
-        include_overdue=include_overdue,
-        include_unassigned=include_unassigned,
-        min_rating=min_rating,
-        sort_by=sort_by
-    )
-    
->>>>>>> main
     return paginate_queryset(filtered_qs, page, per_page)
 
 
@@ -331,7 +307,6 @@ def get_high_rated_grievances(
         sort_by='-citizen_rating'
     )
 
-<<<<<<< HEAD
 
 # ============= CACHING UTILITIES =============
 
@@ -355,7 +330,8 @@ def get_cached_dashboard_stats(user_id: int) -> Dict[str, int]:
         cache.set(cache_key, stats, 600)  # 600 seconds = 10 mins
         
     return stats
-=======
+
+
 # ============= NOTIFICATION ENGINE (WEEK 3) =============
 
 class NotificationService:
@@ -483,4 +459,3 @@ class NotificationService:
         
         log.save()
         return log.status == 'SENT'
->>>>>>> main
