@@ -3,9 +3,11 @@ import { Outlet } from "react-router";
 import Header from "./Header";
 import Footer from "./Footer";
 import { I18nProvider, useI18n } from "../lib/i18n";
+import { Toaster } from "react-hot-toast";
 
 const LayoutContent: FC = () => {
   const { t, locale } = useI18n();
+
   return (
     <div className="bg-background-light dark:bg-background-dark text-[#111718] dark:text-white overflow-x-hidden min-h-screen flex flex-col font-body">
       <a
@@ -14,6 +16,7 @@ const LayoutContent: FC = () => {
       >
         {t("nav.skip")}
       </a>
+
       <Header />
 
       <main id="main-content" className="flex-grow" data-locale={locale}>
@@ -30,7 +33,21 @@ const LayoutContent: FC = () => {
 const Layout: FC = () => {
   return (
     <I18nProvider>
-      <LayoutContent />
+      <>
+        <LayoutContent />
+
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: 3000,
+            style: {
+              borderRadius: "10px",
+              background: "#0f172a",
+              color: "#fff",
+            },
+          }}
+        />
+      </>
     </I18nProvider>
   );
 };
