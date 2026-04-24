@@ -198,7 +198,7 @@ MEDIA_URL = '/media/'
 # Absolute filesystem path to the directory that will hold user-uploaded files
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
-<<<<<<< HEAD
+# ============= CACHING UTILITIES =============
 # Add this at the very end of settings.py
 CACHES = {
     'default': {
@@ -206,7 +206,6 @@ CACHES = {
         'LOCATION': 'unique-snowflake',
     }
 }
-=======
 
 # # --- Email Configuration (Brevo SMTP) ---
 # EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
@@ -244,4 +243,3 @@ WHATSAPP_ACCESS_TOKEN = 'EAAZALqenHUZBsBRMes4wa1lxTirLgvfnoGUZAljewUfaNSn350pEwZ
 #WHATSAPP_PHONE_NUMBER = '919322770715'
 WHATSAPP_PHONE_ID = '1129008433619302'
 WHATSAPP_VERSION = 'v25.0'  # Your Image 2 shows v25.0 in the URL
->>>>>>> main
