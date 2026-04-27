@@ -1,7 +1,7 @@
 import type { FC } from "react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router"; // Added useNavigate
-import { useMutation } from "urql"; // Added urql
+import { Link, useNavigate } from "react-router"; 
+import { useMutation } from "urql"; 
 import { useI18n } from "../lib/i18n";
 import { LOGIN_MUTATION } from "../lib/queries";
 
@@ -24,13 +24,19 @@ const Login: FC = () => {
     // 3. Fire the real mutation to Django
     const result = await executeMutation({ username, password });
 
+    // 🔍 DEBUGGING: Print Django's exact response to the browser console!
+    console.log("DJANGO RESPONSE:", result);
+
     if (result.error) {
-      // If Django rejects the password, show an error
-      setError("Invalid credentials. Please try again.");
+      // If Django rejects the request entirely (Network error)
+      setError("Network error. Please try again.");
     } else if (result.data?.tokenAuth?.token) {
       // 4. Success! Save the token and redirect to the dashboard
       localStorage.setItem("token", result.data.tokenAuth.token);
-      navigate("/admin"); // Or wherever your main dashboard is
+      navigate("/admin"); 
+    } else {
+      // 🚨 THE FIX: Catch the silent GraphQL failure when the password is wrong
+      setError("Invalid username or password. Please try again.");
     }
   };
 
@@ -60,10 +66,10 @@ const Login: FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
-            type="text" // Changed to text so you can use your Django superuser username
+            type="text" 
             placeholder="Username or Email"
             value={username}
-            onChange={(e) => setUsername(e.target.value)} // Added binding
+            onChange={(e) => setUsername(e.target.value)} 
             className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-primary"
             required
           />
@@ -72,7 +78,7 @@ const Login: FC = () => {
             type="password"
             placeholder={t("login.password")}
             value={password}
-            onChange={(e) => setPassword(e.target.value)} // Added binding
+            onChange={(e) => setPassword(e.target.value)} 
             className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-primary"
             required
           />

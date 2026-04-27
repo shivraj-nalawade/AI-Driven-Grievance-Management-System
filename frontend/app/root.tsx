@@ -51,9 +51,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+// export default function App() {
+//   return (
+//     <Provider value={getUrqlClient()}>
+//       <I18nProvider>
+//         <RuntimeErrorBanner />
+//         <Outlet />
+//       </I18nProvider>
+//     </Provider>
+//   );
+// }
+
 export default function App() {
+  // 1. Create the client exactly ONCE using lazy initialization
+  const [client] = useState(() => getUrqlClient());
+
   return (
-    <Provider value={getUrqlClient()}>
+    // 2. Pass the stable client to the Provider
+    <Provider value={client}>
       <I18nProvider>
         <RuntimeErrorBanner />
         <Outlet />
