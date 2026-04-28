@@ -18,10 +18,20 @@ const AdminDashboard: React.FC = () => {
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
 
+  // const [{ data, fetching }] = useQuery({
+  //   query:  GET_DASHBOARD_STATS ,
+  //   variables: { limit: 10000, offset: 0 },
+  // });
+  // 1. Tell React to only create this object ONCE
+  const queryVariables = useMemo(() => ({ limit: 10000, offset: 0 }), []);
+
+  // 2. Fetch the data and tell urql to use the cache!
   const [{ data, fetching }] = useQuery({
-    query:  GET_DASHBOARD_STATS ,
-    variables: { limit: 10000, offset: 0 },
+    query: GET_DASHBOARD_STATS,
+    variables: queryVariables,
+    requestPolicy: 'cache-first', // <-- This kills the infinite loop!
   });
+  
   // Access the new stats object from the backend
   const statsData = data?.adminDashboardStats;
   const grievances: Grievance[] = data?.grievances ?? [];

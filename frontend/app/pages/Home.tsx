@@ -11,7 +11,11 @@ const Home: FC = () => {
   // const [{ data }] = useQuery({
   //   query: GET_DASHBOARD_STATS,
   // });
-  const [{ data, fetching }] = useQuery({ query: GET_HOME_PAGE_DATA });
+  // const [{ data, fetching }] = useQuery({ query: GET_HOME_PAGE_DATA });
+  const [{ data, fetching }] = useQuery({ 
+    query: GET_HOME_PAGE_DATA,
+    requestPolicy: 'cache-first', // <-- THIS IS THE FIX
+  });
 
   const statsData = data?.adminDashboardStats;
   const departments = data?.departments ?? [];
