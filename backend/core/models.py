@@ -205,6 +205,9 @@ class Grievance(models.Model):
     
     citizen_rating = models.IntegerField(null=True, blank=True)
     citizen_feedback = models.TextField(blank=True, null=True)
+    
+    # ============= NEW: FEEDBACK TOKEN FIELD =============
+    feedback_token = models.CharField(max_length=100, unique=True, null=True, blank=True, db_index=True)
 
     objects = GrievanceManager()
 
@@ -266,6 +269,7 @@ class NotificationLog(models.Model):
     TYPE_CHOICES = [
         ('SMS', 'SMS'),
         ('EMAIL', 'Email'),
+        ('WHATSAPP', 'WhatsApp'),  # Added WhatsApp type
     ]
     notification_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
     recipient = models.CharField(max_length=100)
