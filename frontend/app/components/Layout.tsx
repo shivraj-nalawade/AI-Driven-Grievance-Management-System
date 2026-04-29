@@ -9,23 +9,16 @@ const LayoutContent: FC = () => {
   const { t, locale } = useI18n();
 
   return (
-    <div className="bg-background-light dark:bg-background-dark text-[#111718] dark:text-white overflow-x-hidden min-h-screen flex flex-col font-body">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus-visible-ring fixed top-3 left-3 z-[60] bg-white text-slate-900 px-4 py-2 rounded-md shadow"
-      >
-        {t("nav.skip")}
-      </a>
-
+    <div className="bg-background-light dark:bg-background-dark min-h-screen flex flex-col">
       <Header />
 
-      <main id="main-content" className="flex-grow" data-locale={locale}>
-        <div key={locale}>
-          <Outlet />
-        </div>
+      <main className="flex-grow">
+        <Outlet />
       </main>
 
       <Footer />
+
+      <Toaster position="top-right" />
     </div>
   );
 };
@@ -33,21 +26,7 @@ const LayoutContent: FC = () => {
 const Layout: FC = () => {
   return (
     <I18nProvider>
-      <>
-        <LayoutContent />
-
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            duration: 3000,
-            style: {
-              borderRadius: "10px",
-              background: "#0f172a",
-              color: "#fff",
-            },
-          }}
-        />
-      </>
+      <LayoutContent />
     </I18nProvider>
   );
 };
