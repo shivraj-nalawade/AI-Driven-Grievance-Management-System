@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Status Update - {{ complaint_id }}</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f4f7fa;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 650px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%);
+            color: white;
+            padding: 35px 25px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+        }
+        .content {
+            padding: 35px 30px;
+        }
+        .status-card {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 12px;
+            margin: 25px 0;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .status {
+            font-size: 28px;
+            font-weight: bold;
+            padding: 15px 25px;
+            border-radius: 50px;
+            display: inline-block;
+            margin: 10px 0;
+        }
+        .status-SUBMITTED { background: #9E9E9E; color: white; }
+        .status-UNDER_REVIEW { background: #FF9800; color: white; }
+        .status-IN_PROGRESS { background: #2196F3; color: white; }
+        .status-RESOLVED { background: #4CAF50; color: white; }
+        .status-CLOSED { background: #607D8B; color: white; }
+        
+        .timeline {
+            margin: 30px 0;
+            position: relative;
+        }
+        .timeline-item {
+            padding: 15px 0 15px 40px;
+            border-left: 3px solid #e0e0e0;
+            margin-left: 20px;
+            position: relative;
+        }
+        .timeline-item:before {
+            content: "●";
+            position: absolute;
+            left: -10px;
+            top: 15px;
+            font-size: 20px;
+            color: #2196F3;
+            background: white;
+            padding: 0 5px;
+        }
+        .timeline-item.current:before {
+            color: #4CAF50;
+            font-size: 24px;
+        }
+        .timeline-date {
+            font-size: 12px;
+            color: #999;
+            margin-bottom: 5px;
+        }
+        .timeline-status {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .remarks-box {
+            background: #fff9e6;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #FF9800;
+            margin: 25px 0;
+        }
+        .remarks-box strong {
+            color: #FF9800;
+        }
+        .info-box {
+            background: #e8f5e9;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #4CAF50;
+        }
+        .footer {
+            background: #f8f9fa;
+            padding: 25px;
+            text-align: center;
+            font-size: 13px;
+            color: #999;
+        }
+        .button {
+            display: inline-block;
+            padding: 12px 24px;
+            background: #2196F3;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔄 Grievance Status Updated</h1>
+            <p>ID: {{ complaint_id }}</p>
+        </div>
+        
+        <div class="content">
+            <p>Dear <strong>{{ citizen_name }}</strong>,</p>
+            
+            <p>There has been an important update regarding your grievance. Please review the details below:</p>
+            
+            <div class="status-card">
+                <div style="font-size: 16px; color: #666;">Current Status</div>
+                <div class="status status-{{ status }}">
+                    {{ status_display|default:status }}
+                </div>
+                <div style="margin-top: 15px; font-size: 14px; color: #666;">
+                    Updated on: {{ updated_at|date:"F d, Y" }} at {{ updated_at|date:"h:i A" }}
+                </div>
+            </div>
+            
+            {% if remarks %}
+            <div class="remarks-box">
+                <strong>📝 Officer's Remarks:</strong><br>
+                {{ remarks }}
+            </div>
+            {% endif %}
+            
+            <div class="timeline">
+                <h3>📊 Grievance Timeline</h3>
+                {% for history in status_history %}
+                <div class="timeline-item {% if forloop.first %}current{% endif %}">
+                    <div class="timeline-date">{{ history.updated_at|date:"M d, Y" }}</div>
+                    <div class="timeline-status">{{ history.status_display|default:history.status }}</div>
+                    <div class="timeline-remark">{{ history.remarks|truncatechars:100 }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            
+            {% if status == 'RESOLVED' %}
+            <div class="info-box">
+                <strong>✅ Your grievance has been resolved!</strong><br>
+                Please review the resolution. If you're satisfied, you can provide feedback. 
+                The grievance will be automatically closed after {{ auto_close_days|default:30 }} days.
+            </div>
+            {% elif status == 'CLOSED' %}
+            <div class="info-box">
+                <strong>📋 Grievance Closed</strong><br>
+                Thank you for using our grievance system. We value your feedback!
+            </div>
+            {% endif %}
+            
+            <p style="text-align: center;">
+                <a href="{{ tracking_url|default:'#' }}" class="button">View Full Details</a>
+            </p>
+            
+            <p>Thank you for your patience and cooperation.</p>
+        </div>
+        
+        <div class="footer">
+            <p>&copy; {{ year }} {{ system_name }}</p>
+            <p>Need assistance? Contact: <a href="mailto:{{ support_email }}">{{ support_email }}</a></p>
+        </div>
+    </div>
+</body>
+</html>

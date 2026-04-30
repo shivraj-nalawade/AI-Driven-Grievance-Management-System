@@ -77,10 +77,11 @@ CORS_ALLOWED_ORIGINS = [
 
 CORS_ALLOW_CREDENTIALS = True
 
+# ============= TEMPLATES CONFIGURATION (UPDATED FOR HTML EMAILS) =============
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [os.path.join(BASE_DIR, 'templates')],  # Added global templates directory
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -168,7 +169,108 @@ CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
 
+# ============= NEW: CELERY BEAT SCHEDULER CONFIGURATION =============
+# This enables the Celery Beat scheduler to run periodic tasks
+CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'  # Optional: Use database scheduler for dynamic tasks
+# Note: The actual beat schedule is defined in celery.py
+
 # --- WhatsApp Configuration (Meta Cloud API) ---
 WHATSAPP_ACCESS_TOKEN = config('WHATSAPP_ACCESS_TOKEN', default='') # PULLING FROM .ENV
 WHATSAPP_PHONE_ID = '1129008433619302'
-WHATSAPP_VERSION = 'v25.0'  # Your Image 2 shows v25.0 in the URL
+WHATSAPP_VERSION = 'v25.0'
+
+# ============= NEW: AUTO-CLOSURE AND FEEDBACK CONFIGURATIONS =============
+
+# Auto-closure settings
+# Number of days after a grievance is marked RESOLVED before it's auto-closed
+GRIEVANCE_AUTO_CLOSE_DAYS = 30  # Change this value as needed
+
+# Frontend URL for generating feedback links in emails
+# Update this with your actual frontend domain in production
+FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:3000')
+
+# System information for email templates
+SYSTEM_NAME = 'Grievance Management System (GMS)'
+SUPPORT_EMAIL = config('SUPPORT_EMAIL', default='support@gmsportal.com')
+
+# ============= NEW: LOGGING CONFIGURATION (Optional but recommended) =============
+# This helps track email sending and auto-closure activities
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+            'style': '{',
+        },
+        'simple': {
+            'format': '{levelname} {asctime} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+        },
+        'file': {
+            'class': 'logging.FileHandler',
+            'filename': os.path.join(BASE_DIR, 'logs', 'grievance.log'),
+            'formatter': 'verbose',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'INFO',
+    },
+    'loggers': {
+        'core.tasks': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'core.utils': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
+
+# Ensure logs directory exists
+LOGS_DIR = os.path.join(BASE_DIR, 'logs')
+if not os.path.exists(LOGS_DIR):
+    os.makedirs(LOGS_DIR)
+
+# ============= EMAIL TEMPLATE SETTINGS =============
+# These settings ensure email templates are properly loaded
+# The templates directory structure should be:
+# BASE_DIR/templates/emails/*.html
+
+# Optional: Email sending limits to prevent spam
+EMAIL_MAX_RETRIES = 3
+EMAIL_RETRY_DELAY = 60  # seconds
+
+# Optional: Enable email sending in development (default is True)
+# Set to False in .env to disable emails during testing
+EMAIL_ENABLED = config('EMAIL_ENABLED', default=True, cast=bool)
+
+# ============= PERFORMANCE OPTIMIZATIONS =============
+# Database query optimizations
+DB_OPTIMIZE_QUERIES = config('DB_OPTIMIZE_QUERIES', default=True, cast=bool)
+
+# Celery task time limits (in seconds)
+CELERY_TASK_SOFT_TIME_LIMIT = 60  # Soft limit
+CELERY_TASK_TIME_LIMIT = 90  # Hard limit
+
+# Celery task result expiration (in seconds)
+CELERY_RESULT_EXPIRES = 3600  # 1 hour
+
+# ============= SECURITY ENHANCEMENTS (Production) =============
+# Uncomment these in production with HTTPS
+# SECURE_SSL_REDIRECT = True
+# SESSION_COOKIE_SECURE = True
+# CSRF_COOKIE_SECURE = True
+# SECURE_BROWSER_XSS_FILTER = True
+# SECURE_CONTENT_TYPE_NOSNIFF = True
+# X_FRAME_OPTIONS = 'DENY'
