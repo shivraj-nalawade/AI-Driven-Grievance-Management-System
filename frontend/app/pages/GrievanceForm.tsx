@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { useMutation, useQuery } from 'urql';
+import { SUBMIT_GRIEVANCE_MUTATION, GET_DEPARTMENTS } from '../lib/queries';
 
 type Step = 'identity' | 'details' | 'review' | 'success';
 
@@ -22,74 +24,73 @@ interface UploadedFile {
 
 const GrievanceForm: React.FC = () => {
   const navigate = useNavigate();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [currentStep, setCurrentStep] = useState<Step>('identity');
   const [formData, setFormData] = useState<FormData>({
-    fullName: '',
-    mobile: '',
-    email: '',
-    department: '',
-    subject: '',
-    location: '',
-    description: '',
+    fullName: '', mobile: '', email: '', department: '', subject: '', location: '', description: '',
   });
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  // ✅ Fetch departments from database
+  const [{ data: deptData, fetching: loadingDepts }] = useQuery({ query: GET_DEPARTMENTS });
+  const departments = deptData?.departments || [];
+
+  const [{ fetching }, executeMutation] = useMutation(SUBMIT_GRIEVANCE_MUTATION);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { id, value } = e.target;
     setFormData(prev => ({ ...prev, [id]: value }));
   };
 
-  const handleDepartmentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData(prev => ({ ...prev, department: e.target.value }));
+  const handleDepartmentChange = (dept: string) => {
+    setFormData(prev => ({ ...prev, department: dept }));
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (currentStep === 'identity') {
+      if (!formData.fullName || !formData.mobile) return alert("Please fill identity details");
       setCurrentStep('details');
     } else if (currentStep === 'details') {
+      if (!formData.department || !formData.subject) return alert("Please select a department and subject");
       setCurrentStep('review');
     } else if (currentStep === 'review') {
-      const grievanceId = `GF-${new Date().getFullYear()}-${Math.floor(Math.random() * 10000)}`;
-      setFormData(prev => ({ ...prev, grievanceId }));
-      setCurrentStep('success');
+      
+      // ✅ Find actual ID from the dynamic departments list
+      const selectedDeptObj = departments.find((d: any) => d.slug === formData.department);
+      const finalCategoryId = selectedDeptObj?.id || "1";
+
+      const filesToUpload = uploadedFiles.map(f => f.file);
+
+      const result = await executeMutation({
+        input: {
+          citizenName: formData.fullName,
+          citizenMobile: formData.mobile,
+          citizenEmail: formData.email,
+          subject: formData.subject,
+          description: `Location: ${formData.location} \n\n ${formData.description}`,
+          categoryId: finalCategoryId
+        },
+        files: filesToUpload 
+      });
+
+      if (result.error) {
+        alert("Submission failed: " + result.error.message);
+      } else if (result.data?.submitGrievance?.grievance) {
+        const realId = result.data.submitGrievance.grievance.complaintId;
+        setFormData(prev => ({ ...prev, grievanceId: realId }));
+        setCurrentStep('success');
+      }
     }
   };
 
   const handleBack = () => {
-    if (currentStep === 'details') {
-      setCurrentStep('identity');
-    } else if (currentStep === 'review') {
-      setCurrentStep('details');
-    }
-  };
-
-  const handleEdit = (step: Step) => {
-    setCurrentStep(step);
-  };
-
-  const handleDashboard = () => {
-    navigate('/');
+    if (currentStep === 'details') setCurrentStep('identity');
+    else if (currentStep === 'review') setCurrentStep('details');
   };
 
   const handleFileUpload = (files: FileList | null) => {
     if (!files) return;
-
     Array.from(files).forEach(file => {
-      // Validate file size (5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        alert('File size exceeds 5MB limit');
-        return;
-      }
-
-      // Validate file type
-      const validTypes = ['image/svg+xml', 'image/png', 'image/jpeg', 'image/gif'];
-      if (!validTypes.includes(file.type)) {
-        alert('Invalid file type. Please upload SVG, PNG, JPG, or GIF');
-        return;
-      }
-
-      // Create file object with preview
       const reader = new FileReader();
       reader.onload = (e) => {
         const newFile: UploadedFile = {
@@ -103,605 +104,166 @@ const GrievanceForm: React.FC = () => {
     });
   };
 
-  const handleRemoveFile = (fileId: string) => {
-    setUploadedFiles(prev => prev.filter(f => f.id !== fileId));
-  };
-
-  const getFileIcon = (fileName: string): string => {
-    const ext = fileName.split('.').pop()?.toLowerCase();
-    if (ext === 'svg') return 'rich_text_format';
-    if (['png', 'jpg', 'jpeg', 'gif'].includes(ext || '')) return 'image';
-    return 'description';
-  };
-
-  const getFileSizeString = (bytes: number): string => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
-  };
-
-  const getStepProgress = (): number => {
+  const getStepProgress = () => {
     if (currentStep === 'identity') return 5;
-    if (currentStep === 'details') return 33;
-    if (currentStep === 'review') return 66;
+    if (currentStep === 'details') return 50;
     return 100;
   };
 
-  const departmentIcons: { [key: string]: string } = {
-    sanitation: 'delete',
-    roads: 'add_road',
-    water: 'water_drop',
-    electricity: 'bolt',
-    traffic: 'traffic',
-    other: 'more_horiz',
-  };
-
-  const renderStepIndicator = () => (
-    <div className="mb-12 w-full">
-      <div className="relative w-full max-w-3xl mx-auto">
-        <div className="absolute top-5 left-0 w-full h-1 -z-10 px-12 sm:px-16">
-          <div className="relative w-full h-full">
-            <div className="absolute inset-0 bg-slate-200 rounded-full"></div>
-            <div className="absolute top-0 left-0 h-full bg-cyan-500 rounded-full transition-all duration-500" style={{ width: `${getStepProgress()}%` }}></div>
-          </div>
-        </div>
-        <div className="flex justify-between items-start">
-          {/* Step 1: Identity */}
-          <div className="flex flex-col items-center gap-2 w-24 sm:w-32 cursor-pointer group" onClick={() => handleEdit('identity')}>
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold shadow-lg ring-4 ring-white transition-transform ${
-              (currentStep === 'identity' || currentStep === 'details' || currentStep === 'review' || currentStep === 'success')
-                ? 'bg-cyan-500 text-white scale-110'
-                : 'bg-slate-200 text-slate-500'
-            }`}>
-              {(currentStep === 'details' || currentStep === 'review' || currentStep === 'success') ? (
-                <span className="material-symbols-outlined text-xl">check</span>
-              ) : (
-                '1'
-              )}
-            </div>
-            <span className={`text-sm font-bold ${currentStep === 'identity' ? 'text-slate-900' : 'text-slate-500'}`}>Identity</span>
-          </div>
-
-          {/* Step 2: Details */}
-          <div className="flex flex-col items-center gap-2 w-24 sm:w-32 cursor-pointer group" onClick={() => handleEdit('details')}>
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold shadow-lg ring-4 ring-white transition-transform ${
-              (currentStep === 'details' || currentStep === 'review' || currentStep === 'success')
-                ? 'bg-cyan-500 text-white scale-110'
-                : 'bg-slate-200 text-slate-500'
-            }`}>
-              {(currentStep === 'review' || currentStep === 'success') ? (
-                <span className="material-symbols-outlined text-xl">check</span>
-              ) : (
-                '2'
-              )}
-            </div>
-            <span className={`text-sm font-bold ${currentStep === 'details' ? 'text-slate-900' : 'text-slate-500'}`}>Details</span>
-          </div>
-
-          {/* Step 3: Review */}
-          <div className="flex flex-col items-center gap-2 w-24 sm:w-32 cursor-pointer group" onClick={() => handleEdit('review')}>
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold shadow-lg ring-4 ring-white transition-transform ${
-              (currentStep === 'review' || currentStep === 'success')
-                ? 'bg-cyan-500 text-white scale-110'
-                : 'bg-slate-200 text-slate-500'
-            }`}>
-              {currentStep === 'success' ? (
-                <span className="material-symbols-outlined text-xl">check</span>
-              ) : (
-                '3'
-              )}
-            </div>
-            <span className={`text-sm font-bold ${currentStep === 'review' ? 'text-slate-900' : 'text-slate-500'}`}>Review</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      {/* Header */}
-      <header className="sticky top-0 z-40 w-full bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center gap-3">
-              <div className="bg-cyan-500/10 p-2 rounded-lg">
-                <span className="material-symbols-outlined text-cyan-500 text-2xl">account_balance</span>
-              </div>
-              <div>
-                <h1 className="text-lg font-bold text-slate-900">Citizen Services</h1>
-                <p className="text-xs text-slate-500 font-medium">Official Grievance Portal</p>
-              </div>
-            </div>
+    <div className="min-h-screen bg-slate-50 flex flex-col font-inter">
+      <header className="bg-white border-b border-slate-200 p-4 sticky top-0 z-10">
+        <div className="max-w-5xl mx-auto flex items-center gap-3">
+          <div className="bg-cyan-500/10 p-2 rounded-lg text-cyan-600 flex items-center">
+            <span className="material-symbols-outlined">account_balance</span>
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-slate-900">Citizen Services</h1>
+            <p className="text-xs text-slate-500 font-medium">Official Grievance Portal</p>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-grow w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 mb-24">
-        <div className="mb-8 text-center sm:text-left">
-          <h2 className="text-3xl font-black text-slate-900 mb-2">
-            {currentStep === 'success' ? 'Review & Submit' : (
-              currentStep === 'identity' ? 'New Grievance' :
-              currentStep === 'details' ? 'New Grievance' :
-              'Review & Submit'
-            )}
-          </h2>
-          <p className="text-slate-500 max-w-2xl">
-            {currentStep === 'identity' && 'Start by verifying your identity. Your details help us track and resolve your issue effectively.'}
-            {currentStep === 'details' && 'Submit a formal complaint to the relevant department. Please provide accurate details to ensure a speedy resolution.'}
-            {currentStep === 'review' && 'Step 3 of 3: Please verify the information accurately before submitting your grievance.'}
-            {currentStep === 'success' && 'Your complaint has been successfully submitted.'}
-          </p>
+      <main className="flex-grow w-full max-w-4xl mx-auto px-4 py-10 mb-20">
+        <div className="relative flex justify-between mb-12 max-w-xl mx-auto">
+          <div className="absolute top-5 left-0 w-full h-0.5 bg-slate-200 -z-0">
+             <div className="h-full bg-cyan-500 transition-all duration-500" style={{width: `${getStepProgress()}%`}}></div>
+          </div>
+          {['Identity', 'Details', 'Review'].map((label, i) => {
+            const stepName = label.toLowerCase() as Step;
+            const isDone = (currentStep === 'details' && i === 0) || (currentStep === 'review' && i < 2) || currentStep === 'success';
+            const isCurrent = currentStep === stepName;
+            return (
+              <div key={label} className="relative z-10 flex flex-col items-center gap-2">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold border-4 border-white shadow-md transition-all ${isDone || isCurrent ? 'bg-cyan-500 text-white' : 'bg-slate-200 text-slate-500'}`}>
+                  {isDone ? <span className="material-symbols-outlined text-sm">check</span> : i + 1}
+                </div>
+                <span className={`text-xs font-bold ${isCurrent ? 'text-slate-900' : 'text-slate-400'}`}>{label}</span>
+              </div>
+            );
+          })}
         </div>
 
-        {renderStepIndicator()}
-
-        {/* Step 1: Identity */}
-        {currentStep === 'identity' && (
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <div className="p-6 sm:p-10">
-              <div className="max-w-2xl mx-auto space-y-8">
-                <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-                  <span className="flex items-center justify-center w-8 h-8 rounded-full bg-cyan-500/10 text-sm font-bold text-cyan-500">1</span>
-                  <div>
-                    <h3 className="text-xl font-bold text-slate-900">Citizen Identity</h3>
-                    <p className="text-sm text-slate-500">Please provide your valid contact information.</p>
-                  </div>
-                </div>
-                <div className="space-y-6">
-                  {/* Full Name */}
-                  <div className="space-y-2">
-                    <label htmlFor="fullName" className="block text-sm font-semibold text-slate-700">Full Name</label>
-                    <div className="relative">
-                      <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <span className="material-symbols-outlined text-slate-400">person</span>
-                      </span>
-                      <input
-                        type="text"
-                        id="fullName"
-                        placeholder="Enter your full legal name"
-                        value={formData.fullName}
-                        onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 bg-white text-slate-900 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 pl-10 pr-4 py-3"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Mobile */}
-                  <div className="space-y-2">
-                    <label htmlFor="mobile" className="block text-sm font-semibold text-slate-700">Mobile Number</label>
-                    <div className="relative flex rounded-lg shadow-sm">
-                      <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 text-slate-500 text-sm font-medium">+91</span>
-                      <input
-                        type="tel"
-                        id="mobile"
-                        placeholder="98765 43210"
-                        value={formData.mobile}
-                        onChange={handleInputChange}
-                        className="block w-full rounded-none rounded-r-lg border border-slate-300 bg-white text-slate-900 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 px-4 py-3"
-                      />
-                      <button type="button" className="absolute right-1.5 top-1.5 bottom-1.5 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-500 text-xs font-bold px-4 rounded-md transition-colors">
-                        Send OTP
-                      </button>
-                    </div>
-                    <p className="text-xs text-slate-500 flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[14px]">info</span>
-                      We will send a 6-digit verification code to this number.
-                    </p>
-                  </div>
-
-                  {/* Email */}
-                  <div className="space-y-2">
-                    <label htmlFor="email" className="block text-sm font-semibold text-slate-700">Email ID</label>
-                    <div className="relative">
-                      <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <span className="material-symbols-outlined text-slate-400">mail</span>
-                      </span>
-                      <input
-                        type="email"
-                        id="email"
-                        placeholder="name@example.com"
-                        value={formData.email}
-                        onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 bg-white text-slate-900 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 pl-10 pr-4 py-3"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
+        <div className="bg-white rounded-[2rem] shadow-xl border border-slate-200 p-8 sm:p-12 overflow-hidden">
+          {currentStep === 'identity' && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
+              <input type="text" id="fullName" placeholder="Full Name" value={formData.fullName} onChange={handleInputChange} 
+                className="w-full border border-slate-200 rounded-2xl p-4 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 outline-none bg-slate-50/50" />
+              <input type="tel" id="mobile" placeholder="Mobile Number" value={formData.mobile} onChange={handleInputChange} 
+                className="w-full border border-slate-200 rounded-2xl p-4 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 outline-none bg-slate-50/50" />
+              <input type="email" id="email" placeholder="Email Address (Optional)" value={formData.email} onChange={handleInputChange} 
+                className="w-full border border-slate-200 rounded-2xl p-4 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 outline-none bg-slate-50/50" />
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Step 2: Details */}
-        {currentStep === 'details' && (
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden space-y-6">
-            {/* Department Selection */}
-            <div className="p-6 sm:p-8 border-b border-slate-100">
-              <div className="flex items-center gap-2 mb-6">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-xs font-bold text-slate-600">1</span>
-                <h3 className="text-lg font-bold text-slate-900">Select Department</h3>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                {[
-                  { value: 'sanitation', label: 'Sanitation' },
-                  { value: 'roads', label: 'Roads' },
-                  { value: 'water', label: 'Water Supply' },
-                  { value: 'electricity', label: 'Electricity' },
-                  { value: 'traffic', label: 'Traffic' },
-                  { value: 'other', label: 'Other' },
-                ].map(dept => (
-                  <label key={dept.value} className="cursor-pointer group relative">
-                    <input
-                      type="radio"
-                      name="department"
-                      value={dept.value}
-                      checked={formData.department === dept.value}
-                      onChange={handleDepartmentChange}
-                      className="peer sr-only"
-                    />
-                    <div className={`flex flex-col items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all h-full aspect-square sm:aspect-auto ${
-                      formData.department === dept.value
-                        ? 'border-cyan-500 bg-cyan-500/5'
-                        : 'border-transparent bg-slate-50 hover:border-slate-200'
-                    }`}>
-                      <span className={`material-symbols-outlined text-3xl ${formData.department === dept.value ? 'text-cyan-500' : 'text-slate-400'}`}>
-                        {departmentIcons[dept.value]}
-                      </span>
-                      <span className={`text-sm font-bold text-center leading-tight ${formData.department === dept.value ? 'text-cyan-500' : 'text-slate-600'}`}>
-                        {dept.label}
-                      </span>
+          {currentStep === 'details' && (
+            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                {/* ✅ Dynamic Department Mapping */}
+                {loadingDepts ? (
+                  <p className="col-span-full text-center py-10 text-slate-400">Loading departments...</p>
+                ) : (
+                  departments.map((dept: any) => (
+                    <div key={dept.id} onClick={() => handleDepartmentChange(dept.slug)}
+                      className={`p-6 rounded-2xl border-2 cursor-pointer transition-all text-center ${formData.department === dept.slug ? 'border-cyan-500 bg-cyan-50 text-cyan-600 shadow-lg shadow-cyan-500/10' : 'border-slate-50 bg-slate-50 text-slate-400 hover:border-slate-200'}`}>
+                      <span className="material-symbols-outlined text-3xl mb-1">{dept.icon || 'help_center'}</span>
+                      <p className="text-[10px] font-black uppercase tracking-widest">{dept.name}</p>
                     </div>
-                    {formData.department === dept.value && (
-                      <div className="absolute top-2 right-2 w-4 h-4 bg-cyan-500 rounded-full flex items-center justify-center">
-                        <span className="material-symbols-outlined text-[10px] text-white font-bold">check</span>
-                      </div>
-                    )}
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Incident Details */}
-            <div className="p-6 sm:p-8 border-b border-slate-100">
-              <div className="flex items-center gap-2 mb-6">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-xs font-bold text-slate-600">2</span>
-                <h3 className="text-lg font-bold text-slate-900">Incident Details</h3>
-              </div>
-              <div className="grid gap-6 md:grid-cols-2">
-                {/* Subject */}
-                <div className="md:col-span-2">
-                  <label htmlFor="subject" className="block text-sm font-semibold text-slate-700 mb-2">Subject</label>
-                  <input
-                    type="text"
-                    id="subject"
-                    placeholder="e.g., Uncollected garbage on 5th Avenue"
-                    value={formData.subject}
-                    onChange={handleInputChange}
-                    className="w-full rounded-lg border border-slate-300 bg-white text-slate-900 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 px-4 py-3"
-                  />
-                </div>
-
-                {/* Location */}
-                <div className="md:col-span-2">
-                  <label htmlFor="location" className="block text-sm font-semibold text-slate-700 mb-2">Location</label>
-                  <div className="relative">
-                    <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <span className="material-symbols-outlined text-slate-400">location_on</span>
-                    </span>
-                    <input
-                      type="text"
-                      id="location"
-                      placeholder="Enter address or landmark"
-                      value={formData.location}
-                      onChange={handleInputChange}
-                      className="w-full rounded-lg border border-slate-300 bg-white text-slate-900 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 pl-10 pr-4 py-3"
-                    />
-                  </div>
-                </div>
-
-                {/* Description */}
-                <div className="md:col-span-2">
-                  <label htmlFor="description" className="block text-sm font-semibold text-slate-700 mb-2">Detailed Description</label>
-                  <textarea
-                    id="description"
-                    name="description"
-                    placeholder="Please describe the issue in detail..."
-                    rows={5}
-                    value={formData.description}
-                    onChange={handleInputChange}
-                    maxLength={1000}
-                    className="w-full rounded-lg border border-slate-300 bg-white text-slate-900 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 px-4 py-3 resize-none"
-                  />
-                  <div className="text-xs text-slate-400 font-medium bg-white/80 px-2 py-1 rounded mt-2 inline-block">
-                    <span className="text-cyan-500 font-bold">{formData.description.length}</span> / 1000
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Evidence Upload */}
-            <div className="p-6 sm:p-8">
-              <div className="flex items-center gap-2 mb-6">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-xs font-bold text-slate-600">3</span>
-                <h3 className="text-lg font-bold text-slate-900">Evidence Upload</h3>
-              </div>
-              
-              {/* Hidden file input */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept=".svg,.png,.jpg,.jpeg,.gif"
-                onChange={(e) => handleFileUpload(e.target.files)}
-                className="hidden"
-              />
-
-              {/* Upload area */}
-              <div 
-                onClick={() => fileInputRef.current?.click()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleFileUpload(e.dataTransfer.files);
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-                className="border-2 border-dashed border-slate-300 rounded-xl p-8 flex flex-col items-center justify-center text-center bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer group"
-              >
-                <div className="bg-white p-3 rounded-full shadow-sm mb-4 group-hover:scale-110 transition-transform">
-                  <span className="material-symbols-outlined text-cyan-500 text-3xl">cloud_upload</span>
-                </div>
-                <p className="text-sm font-bold text-slate-700">Click to upload or drag and drop</p>
-                <p className="text-xs text-slate-500 mt-1">SVG, PNG, JPG or GIF (max. 5MB)</p>
+                  ))
+                )}
               </div>
 
-              {/* Uploaded files list */}
+              <div className="space-y-4">
+                <input type="text" id="subject" placeholder="Subject / Title of Issue" value={formData.subject} onChange={handleInputChange} 
+                  className="w-full border border-slate-200 rounded-2xl p-4 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 outline-none bg-white shadow-sm" />
+                <input type="text" id="location" placeholder="Exact Location / Landmark" value={formData.location} onChange={handleInputChange} 
+                  className="w-full border border-slate-200 rounded-2xl p-4 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 outline-none bg-white shadow-sm" />
+                <textarea id="description" placeholder="Describe the problem in detail..." rows={4} value={formData.description} onChange={handleInputChange} 
+                  className="w-full border border-slate-200 rounded-2xl p-4 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 outline-none bg-white shadow-sm resize-none" />
+              </div>
+
+              <div className="border-2 border-dashed border-slate-200 rounded-[2rem] p-8 text-center bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer group"
+                onClick={() => fileInputRef.current?.click()}>
+                <input type="file" ref={fileInputRef} hidden multiple onChange={(e) => handleFileUpload(e.target.files)} />
+                <span className="material-symbols-outlined text-cyan-500 text-4xl mb-2 group-hover:scale-110 transition-transform">cloud_upload</span>
+                <p className="text-sm font-bold text-slate-600">Upload Photos or Documents</p>
+                <p className="text-xs text-slate-400 mt-1">PNG, JPG or PDF (Max 5MB)</p>
+              </div>
+
               {uploadedFiles.length > 0 && (
-                <div className="mt-6 flex flex-col gap-3">
-                  <p className="text-sm font-semibold text-slate-700">Attached Files ({uploadedFiles.length})</p>
-                  <div className="flex flex-col gap-3">
-                    {uploadedFiles.map(fileItem => (
-                      <div key={fileItem.id} className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-lg shadow-sm hover:border-slate-300 transition-colors">
-                        <div className="flex items-center gap-4">
-                          <div className="h-12 w-12 rounded bg-slate-100 flex-shrink-0 border border-slate-300 flex items-center justify-center overflow-hidden">
-                            {fileItem.file.type.startsWith('image/') ? (
-                              <img src={fileItem.preview} alt={fileItem.file.name} className="w-full h-full object-cover" />
-                            ) : (
-                              <span className="material-symbols-outlined text-slate-400">{getFileIcon(fileItem.file.name)}</span>
-                            )}
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-sm font-bold text-slate-900 truncate max-w-xs">{fileItem.file.name}</span>
-                            <span className="text-xs text-slate-500">{getFileSizeString(fileItem.file.size)} • Just now</span>
-                          </div>
-                        </div>
-                        <button 
-                          type="button"
-                          onClick={() => handleRemoveFile(fileItem.id)}
-                          className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors" 
-                          title="Remove file"
-                        >
-                          <span className="material-symbols-outlined">delete</span>
-                        </button>
+                <div className="flex gap-4 flex-wrap">
+                  {uploadedFiles.map(file => (
+                    <div key={file.id} className="w-20 h-20 rounded-xl border border-slate-200 overflow-hidden relative group shadow-sm">
+                      <img src={file.preview} className="w-full h-full object-cover" alt="preview" />
+                      <div className="absolute inset-0 bg-red-500/80 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white cursor-pointer transition-opacity"
+                        onClick={(e) => { e.stopPropagation(); setUploadedFiles(prev => prev.filter(f => f.id !== file.id)); }}>
+                         <span className="material-symbols-outlined">delete</span>
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Step 3: Review */}
-        {currentStep === 'review' && (
-          <div className="space-y-6">
-            {/* Citizen Details */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-slate-400">person</span>
-                  Citizen Details
-                </h3>
-                <button onClick={() => handleEdit('identity')} className="flex items-center gap-1 text-sm font-bold text-cyan-500 hover:text-cyan-600 transition-colors px-3 py-1.5 rounded-lg hover:bg-cyan-500/10">
-                  <span className="material-symbols-outlined text-lg">edit</span>
-                  Edit
-                </button>
-              </div>
-              <div className="p-6 sm:p-8">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                  <div>
-                    <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Full Name</span>
-                    <p className="text-base font-semibold text-slate-900">{formData.fullName || '—'}</p>
+          {currentStep === 'review' && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
+               <h3 className="text-2xl font-black text-slate-900 border-b pb-4">Final Review</h3>
+               <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Full Name</p>
+                    <p className="font-bold text-slate-800 text-lg">{formData.fullName || "—"}</p>
                   </div>
-                  <div>
-                    <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Mobile Number</span>
-                    <p className="text-base font-semibold text-slate-900">+91 {formData.mobile || '—'}</p>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Mobile</p>
+                    <p className="font-bold text-slate-800 text-lg">+91 {formData.mobile || "—"}</p>
                   </div>
-                  <div>
-                    <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Email Address</span>
-                    <p className="text-base font-semibold text-slate-900">{formData.email || '—'}</p>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Department</p>
+                    <p className="font-bold text-cyan-600 capitalize text-lg">{formData.department || "—"}</p>
                   </div>
-                </div>
-              </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Subject</p>
+                    <p className="font-bold text-slate-800 text-lg">{formData.subject || "—"}</p>
+                  </div>
+               </div>
             </div>
-
-            {/* Grievance Details */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-slate-400">assignment</span>
-                  Grievance Details
-                </h3>
-                <button onClick={() => handleEdit('details')} className="flex items-center gap-1 text-sm font-bold text-cyan-500 hover:text-cyan-600 transition-colors px-3 py-1.5 rounded-lg hover:bg-cyan-500/10">
-                  <span className="material-symbols-outlined text-lg">edit</span>
-                  Edit
-                </button>
-              </div>
-              <div className="p-6 sm:p-8">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div>
-                    <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Department</span>
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-cyan-500/10 flex items-center justify-center">
-                        <span className="material-symbols-outlined text-cyan-500 text-xl">{departmentIcons[formData.department] || 'domain'}</span>
-                      </div>
-                      <span className="text-base font-bold text-slate-900">{formData.department ? formData.department.charAt(0).toUpperCase() + formData.department.slice(1) : '—'}</span>
-                    </div>
-                  </div>
-                  <div>
-                    <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Subject</span>
-                    <p className="text-base font-medium text-slate-900">{formData.subject || '—'}</p>
-                  </div>
-                  <div className="md:col-span-2">
-                    <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Location</span>
-                    <div className="flex items-start gap-2">
-                      <span className="material-symbols-outlined text-slate-400 mt-0.5">location_on</span>
-                      <p className="text-base font-medium text-slate-900">{formData.location || '—'}</p>
-                    </div>
-                  </div>
-                  <div className="md:col-span-2">
-                    <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Detailed Description</span>
-                    <p className="text-base text-slate-700 leading-relaxed bg-slate-50 p-4 rounded-lg border border-slate-100">
-                      {formData.description || '—'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Evidence Files */}
-            {uploadedFiles.length > 0 && (
-              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                    <span className="material-symbols-outlined text-slate-400">attachment</span>
-                    Evidence
-                  </h3>
-                  <button onClick={() => handleEdit('details')} className="flex items-center gap-1 text-sm font-bold text-cyan-500 hover:text-cyan-600 transition-colors px-3 py-1.5 rounded-lg hover:bg-cyan-500/10">
-                    <span className="material-symbols-outlined text-lg">edit</span>
-                    Edit
-                  </button>
-                </div>
-                <div className="p-6 sm:p-8">
-                  <div className="flex flex-col gap-4">
-                    {uploadedFiles.map(fileItem => (
-                      <div key={fileItem.id} className="flex items-center gap-4 p-4 bg-slate-50 border border-slate-200 rounded-lg hover:border-slate-300 transition-colors">
-                        {/* Thumbnail */}
-                        <div className="h-20 w-20 rounded-lg bg-slate-200 flex-shrink-0 border border-slate-300 flex items-center justify-center overflow-hidden shadow-sm">
-                          {fileItem.file.type.startsWith('image/') ? (
-                            <img src={fileItem.preview} alt={fileItem.file.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <span className="material-symbols-outlined text-slate-400 text-3xl">{getFileIcon(fileItem.file.name)}</span>
-                          )}
-                        </div>
-                        {/* File Info */}
-                        <div className="flex flex-col flex-1">
-                          <span className="text-sm font-bold text-slate-900 break-words">{fileItem.file.name}</span>
-                          <span className="text-xs text-slate-500 mt-1">{getFileSizeString(fileItem.file.size)} • Uploaded just now</span>
-                        </div>
-                        {/* View Button */}
-                        <button 
-                          type="button"
-                          onClick={() => window.open(fileItem.preview)}
-                          className="p-2 text-slate-400 hover:text-cyan-500 hover:bg-cyan-50 rounded-lg transition-colors flex-shrink-0"
-                          title="Preview file"
-                        >
-                          <span className="material-symbols-outlined">visibility</span>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Confirmation */}
-            <div className="flex items-start gap-3 p-4 rounded-lg bg-blue-50 border border-blue-100">
-              <div className="flex h-6 items-center">
-                <input defaultChecked className="h-5 w-5 rounded border-gray-300 text-cyan-500 focus:ring-cyan-500" id="confirmation" type="checkbox"/>
-              </div>
-              <div className="text-sm">
-                <label className="font-medium text-slate-900" htmlFor="confirmation">
-                  I declare that the information provided is true and correct.
-                </label>
-                <p className="text-slate-500">By submitting this grievance, you agree to follow up on the status using the provided reference number.</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Step 4: Success */}
-        {currentStep === 'success' && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center px-4 sm:px-6">
-            <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"></div>
-            <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl p-8 text-center border border-slate-100">
-              <div className="mx-auto flex items-center justify-center h-20 w-20 rounded-full bg-green-50 mb-6 ring-8 ring-green-50/50">
-                <span className="material-symbols-outlined text-5xl text-green-600">check_circle</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2">Grievance Registered Successfully!</h2>
-              <p className="text-slate-500 mb-8 max-w-sm mx-auto">Your complaint has been submitted to the relevant department for review.</p>
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-8">
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Grievance ID</p>
-                <div className="flex items-center gap-2 justify-center">
-                  <span className="text-2xl font-mono font-bold text-cyan-500">{formData.grievanceId}</span>
-                  <span className="material-symbols-outlined text-slate-400 text-lg cursor-pointer hover:text-cyan-500">content_copy</span>
-                </div>
-              </div>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full">
-                <button
-                  onClick={() => navigate('/officer')}
-                  className="w-full sm:w-1/2 px-6 py-3.5 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors"
-                >
-                  Track Status
-                </button>
-                <button
-                  onClick={handleDashboard}
-                  className="w-full sm:w-1/2 px-6 py-3.5 rounded-xl bg-cyan-500 hover:bg-cyan-600 text-white font-bold shadow-lg transition-all"
-                >
-                  Go to Dashboard
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </main>
 
-      {/* Footer */}
-      {currentStep !== 'success' && (
-        <footer className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-4 z-50 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-          <div className="max-w-5xl mx-auto flex items-center justify-between">
+      <footer className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-slate-200 p-6 z-20 shadow-lg">
+        <div className="max-w-4xl mx-auto flex justify-between items-center px-4">
+          <button className="text-slate-400 font-bold hover:text-slate-600 transition-colors">Save Draft</button>
+          <div className="flex gap-4 items-center">
+            {currentStep !== 'identity' && <button onClick={handleBack} className="text-slate-600 font-bold px-4">Back</button>}
             <button 
-              className="px-6 py-2.5 rounded-lg font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 transition-colors shadow-sm"
+              onClick={handleNext} 
+              disabled={fetching}
+              className="bg-cyan-500 hover:bg-cyan-600 text-white font-black px-10 py-4 rounded-2xl shadow-xl shadow-cyan-500/20 flex items-center gap-2 transition-all active:scale-95 disabled:bg-cyan-300"
             >
-              Save Draft
+              <span>{fetching ? 'Submitting...' : (currentStep === 'review' ? 'Submit Grievance' : 'Next Step')}</span>
+              {!fetching && <span className="material-symbols-outlined text-xl">arrow_forward</span>}
             </button>
-            <div className="flex items-center gap-3">
-              {(currentStep === 'details' || currentStep === 'review') && (
-                <button
-                  onClick={handleBack}
-                  className="hidden sm:inline-flex px-6 py-2.5 rounded-lg font-bold text-slate-600 hover:text-slate-900 bg-transparent hover:bg-slate-50 transition-colors"
-                >
-                  Back
-                </button>
-              )}
-              <button
-                onClick={handleNext}
-                className="px-8 py-2.5 rounded-lg font-bold text-white bg-cyan-500 hover:bg-cyan-600 transition-colors shadow-md shadow-cyan-500/30 flex items-center gap-2"
-              >
-                <span>{currentStep === 'review' ? 'Submit Grievance' : 'Next'}</span>
-                <span className="material-symbols-outlined text-lg">
-                  {currentStep === 'review' ? 'send' : 'arrow_forward'}
-                </span>
-              </button>
-            </div>
           </div>
-        </footer>
+        </div>
+      </footer>
+
+      {currentStep === 'success' && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-[2.5rem] p-10 max-w-md w-full text-center shadow-2xl animate-in zoom-in-95 duration-300">
+            <div className="w-20 h-20 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-6 border-8 border-green-50/50">
+              <span className="material-symbols-outlined text-5xl text-green-600">verified</span>
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 mb-2">Registered!</h2>
+            <div className="bg-slate-50 rounded-[2rem] p-8 mb-8 border border-slate-100 shadow-inner">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] block mb-2">Grievance ID</span>
+              <p className="text-2xl font-mono font-black text-cyan-600">{formData.grievanceId}</p>
+            </div>
+            <button onClick={() => navigate(`/track?id=${formData.grievanceId}`)} className="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl mb-3 shadow-lg hover:bg-slate-800 transition-all">Track Progress</button>
+            <button onClick={() => navigate('/')} className="w-full text-slate-500 font-bold py-2 hover:text-slate-900">Return to Portal</button>
+          </div>
+        </div>
       )}
     </div>
   );

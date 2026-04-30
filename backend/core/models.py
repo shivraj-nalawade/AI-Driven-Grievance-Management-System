@@ -44,7 +44,8 @@ class UserProfileQuerySet(models.QuerySet):
 class UserProfileManager(models.Manager):
     """Custom Manager for UserProfile"""
     def get_queryset(self):
-        return UserProfileQuerySet(self.model, using=self._db)
+        # Optimization: select_related user and department to avoid N+1
+        return UserProfileQuerySet(self.model, using=self._db).select_related('user', 'department')
     
     def active(self):
         return self.get_queryset().active()
@@ -83,14 +84,14 @@ class GrievanceQuerySet(models.QuerySet):
         return self.filter(assigned_to__isnull=True)
     
     def overdue(self):
-        from django.utils import timezone
         return self.filter(deadline__lt=timezone.now(), status__in=['SUBMITTED', 'UNDER_REVIEW', 'IN_PROGRESS'])
 
 
 class GrievanceManager(models.Manager):
     """Custom Manager for Grievance"""
     def get_queryset(self):
-        return GrievanceQuerySet(self.model, using=self._db)
+        # Optimization: Automatically join related tables to reduce SQL queries
+        return GrievanceQuerySet(self.model, using=self._db).select_related('category', 'department', 'assigned_to')
     
     def pending(self):
         return self.get_queryset().pending()
@@ -127,8 +128,8 @@ class Department(models.Model):
     default_resolution_days = models.IntegerField(default=30)
     contact_email = models.EmailField(blank=True)
     contact_phone = models.CharField(max_length=20, blank=True)
-    is_active = models.BooleanField(default=True)
-    display_order = models.IntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True) # Indexed for manager
+    display_order = models.IntegerField(default=0, db_index=True) # Indexed for sorting
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = DepartmentManager()
@@ -138,11 +139,12 @@ class Department(models.Model):
 
     def __str__(self):
         return self.name
+
 # 2. Category Model
 class Category(models.Model):
     name = models.CharField(max_length=100)
     department = models.ForeignKey(Department, on_delete=models.CASCADE)
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, db_index=True)
 
     class Meta:
         verbose_name_plural = "Categories"
@@ -162,8 +164,8 @@ class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     mobile = models.CharField(max_length=10, validators=[validate_mobile])
     department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True)
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
-    is_active = models.BooleanField(default=True)
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, db_index=True) # Indexed for filters
+    is_active = models.BooleanField(default=True, db_index=True)
 
     objects = UserProfileManager()
 
@@ -194,15 +196,18 @@ class Grievance(models.Model):
     department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True)
     assigned_to = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='SUBMITTED')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='SUBMITTED', db_index=True) # Indexed
     resolution_summary = models.TextField(blank=True, null=True)
     
-    submitted_at = models.DateTimeField(auto_now_add=True)
-    resolved_at = models.DateTimeField(null=True, blank=True)
-    deadline = models.DateTimeField(blank=True, null=True) # Made nullable to allow auto-calc
+    submitted_at = models.DateTimeField(auto_now_add=True, db_index=True) # Indexed for sorting
+    resolved_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    deadline = models.DateTimeField(blank=True, null=True, db_index=True) # Indexed for overdue checks
     
     citizen_rating = models.IntegerField(null=True, blank=True)
     citizen_feedback = models.TextField(blank=True, null=True)
+    
+    # ============= NEW: FEEDBACK TOKEN FIELD =============
+    feedback_token = models.CharField(max_length=100, unique=True, null=True, blank=True, db_index=True)
 
     objects = GrievanceManager()
 
@@ -210,31 +215,33 @@ class Grievance(models.Model):
         ordering = ['-submitted_at']
 
     def save(self, *args, **kwargs):
-        # 1. Generate Complaint ID if missing (e.g., GRV-202310-1234)
         if not self.complaint_id:
             unique_str = str(uuid.uuid4().hex[:6]).upper()
             self.complaint_id = f"GRV-{timezone.now().strftime('%Y%m')}-{unique_str}"
         
-        # 2. Calculate Deadline automatically if not set
         if not self.deadline and self.department:
             days = self.department.default_resolution_days
             self.deadline = timezone.now() + timedelta(days=days)
-        elif not self.deadline:
-            # Default fallback if no department assigned yet (14 days)
-            self.deadline = timezone.now() + timedelta(days=14)
-            
-        super().save(*args, **kwargs)
 
-    def __str__(self):
-        return f"{self.complaint_id} - {self.subject}"
+        if self.status == 'RESOLVED' and not self.resolved_at:
+            self.resolved_at = timezone.now()
+        elif self.status != 'RESOLVED':
+            self.resolved_at = None
+
+        super().save(*args, **kwargs)
 
 # 5. Attachments
 class GrievanceAttachment(models.Model):
     grievance = models.ForeignKey(Grievance, on_delete=models.CASCADE, related_name='attachments')
     file = models.FileField(upload_to='grievance_attachments/')
     uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
-    uploaded_at = models.DateTimeField(auto_now_add=True)
-    file_type = models.CharField(max_length=20)  # 'COMPLAINT' or 'RESOLUTION'
+    uploaded_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    FILE_TYPE_CHOICES = [
+        ('COMPLAINT', 'Original Complaint'),
+        ('PROCESS', 'Process/Update Document'),
+        ('RESOLUTION', 'Final Resolution Doc'),
+    ]
+    file_type = models.CharField(max_length=20, choices=FILE_TYPE_CHOICES)
 
     class Meta:
         ordering = ['-uploaded_at']
@@ -245,10 +252,10 @@ class GrievanceAttachment(models.Model):
 # 6. Status History (Audit Trail)
 class StatusHistory(models.Model):
     grievance = models.ForeignKey(Grievance, on_delete=models.CASCADE, related_name='history')
-    status = models.CharField(max_length=20)
+    status = models.CharField(max_length=20, db_index=True)
     remarks = models.TextField()
     updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
-    updated_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ['-updated_at']
@@ -262,14 +269,15 @@ class NotificationLog(models.Model):
     TYPE_CHOICES = [
         ('SMS', 'SMS'),
         ('EMAIL', 'Email'),
+        ('WHATSAPP', 'WhatsApp'),  # Added WhatsApp type
     ]
     notification_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
     recipient = models.CharField(max_length=100)
     subject = models.CharField(max_length=200, blank=True)
     message = models.TextField()
-    status = models.CharField(max_length=20)  # 'SENT', 'DELIVERED', 'FAILED'
+    status = models.CharField(max_length=20, db_index=True) # Indexed
     error_message = models.TextField(blank=True, null=True)
-    sent_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(auto_now_add=True, db_index=True)
     grievance = models.ForeignKey(Grievance, on_delete=models.SET_NULL, null=True, blank=True)
 
     class Meta:
@@ -282,8 +290,8 @@ class DepartmentService(models.Model):
     department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='services')
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
-    is_active = models.BooleanField(default=True)
-    display_order = models.IntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+    display_order = models.IntegerField(default=0, db_index=True)
     
     class Meta:
         ordering = ['display_order', 'title']

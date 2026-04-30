@@ -11,7 +11,7 @@ import { Provider } from "urql";
 
 import type { Route } from "./+types/root";
 import { I18nProvider, useI18n } from "./lib/i18n";
-import { urqlClient } from "./lib/urqlClient";
+import { getUrqlClient } from "./lib/urqlClient";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -23,11 +23,13 @@ export const links: Route.LinksFunction = () => [
   },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
+    href:
+      "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
   },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200",
+    href:
+      "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200",
   },
 ];
 
@@ -49,9 +51,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+// export default function App() {
+//   return (
+//     <Provider value={getUrqlClient()}>
+//       <I18nProvider>
+//         <RuntimeErrorBanner />
+//         <Outlet />
+//       </I18nProvider>
+//     </Provider>
+//   );
+// }
+
 export default function App() {
+  // 1. Create the client exactly ONCE using lazy initialization
+  const [client] = useState(() => getUrqlClient());
+
   return (
-    <Provider value={urqlClient}>
+    // 2. Pass the stable client to the Provider
+    <Provider value={client}>
       <I18nProvider>
         <RuntimeErrorBanner />
         <Outlet />

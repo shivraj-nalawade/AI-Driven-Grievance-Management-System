@@ -1,10 +1,21 @@
 """
 Pagination and filtering utilities for grievance management system
+Optimized for performance with select_related and caching.
 """
 from typing import TypeVar, Generic, List, Dict, Any, Tuple
 from django.db.models import QuerySet, Q, Model
 from django.utils import timezone
 from datetime import timedelta
+from django.core.cache import cache
+
+# Added for Week 3 Notifications
+import requests
+import json
+from django.conf import settings
+from django.core.mail import EmailMessage, send_mail
+from django.template.loader import render_to_string
+from django.utils.html import strip_tags
+from .models import NotificationLog
 
 T = TypeVar('T', bound=Model)
 
@@ -61,19 +72,19 @@ def paginate_queryset(
 ) -> PaginatedResult:
     """
     Paginate a Django QuerySet and return a PaginatedResult object.
-    
-    Args:
-        queryset: Django QuerySet to paginate
-        page: Page number (1-indexed)
-        per_page: Number of items per page
-    
-    Returns:
-        PaginatedResult object with results and pagination metadata
     """
     pagination = PaginationParams(page, per_page)
+    
+    # Efficiently count without fetching rows
     total_count = queryset.count()
+    
     offset = pagination.get_offset()
     limit = pagination.get_limit()
+    
+    # PERFORMANCE OPTIMIZATION: Ensure related fields are fetched in one join
+    # before converting the queryset to a list (which hits the DB).
+    if hasattr(queryset.model, 'complaint_id'):
+        queryset = queryset.select_related('department', 'category', 'assigned_to')
     
     results = list(queryset[offset:offset + limit])
     
@@ -131,7 +142,6 @@ class GrievanceFilterOptions:
             q &= Q(submitted_at__gte=self.date_from)
         
         if self.date_to:
-            # Include the entire day
             date_to_end = self.date_to.replace(hour=23, minute=59, second=59)
             q &= Q(submitted_at__lte=date_to_end)
         
@@ -163,23 +173,7 @@ def filter_grievances(
 ) -> QuerySet:
     """
     Apply comprehensive filtering to a grievance queryset.
-    
-    Args:
-        queryset: Initial QuerySet
-        status: List of statuses to filter by
-        category_ids: List of category IDs to filter by
-        department_ids: List of department IDs to filter by
-        assigned_to_id: User ID to filter by assignment
-        search_query: Text search across complaint_id, citizen_name, subject, description
-        date_from: Filter grievances submitted after this date
-        date_to: Filter grievances submitted before this date
-        include_overdue: If True, only show overdue grievances
-        include_unassigned: If True, only show unassigned grievances
-        min_rating: Only show grievances with rating >= this value
-        sort_by: Field to sort by (default: '-submitted_at')
-    
-    Returns:
-        Filtered and sorted QuerySet
+    Optimized with select_related to prevent N+1 queries.
     """
     filters = GrievanceFilterOptions()
     filters.status = status or []
@@ -195,9 +189,10 @@ def filter_grievances(
     filters.sort_by = sort_by
     
     q = filters.build_filter_q()
-    queryset = queryset.filter(q)
     
-    # Apply sorting
+    # PERFORMANCE OPTIMIZATION: Combine joins in the filter step
+    queryset = queryset.filter(q).select_related('department', 'category', 'assigned_to')
+    
     if sort_by:
         queryset = queryset.order_by(sort_by)
     
@@ -208,39 +203,10 @@ def filter_and_paginate_grievances(
     queryset: QuerySet,
     page: int = 1,
     per_page: int = 20,
-    status: List[str] = None,
-    category_ids: List[int] = None,
-    department_ids: List[int] = None,
-    assigned_to_id: int = None,
-    search_query: str = None,
-    date_from: timezone.datetime = None,
-    date_to: timezone.datetime = None,
-    include_overdue: bool = False,
-    include_unassigned: bool = False,
-    min_rating: int = None,
-    sort_by: str = '-submitted_at'
+    **kwargs
 ) -> PaginatedResult:
-    """
-    Combine filtering and pagination in one operation.
-    
-    Returns:
-        PaginatedResult with filtered grievances
-    """
-    filtered_qs = filter_grievances(
-        queryset,
-        status=status,
-        category_ids=category_ids,
-        department_ids=department_ids,
-        assigned_to_id=assigned_to_id,
-        search_query=search_query,
-        date_from=date_from,
-        date_to=date_to,
-        include_overdue=include_overdue,
-        include_unassigned=include_unassigned,
-        min_rating=min_rating,
-        sort_by=sort_by
-    )
-    
+    """Combine filtering and pagination in one operation."""
+    filtered_qs = filter_grievances(queryset, **kwargs)
     return paginate_queryset(filtered_qs, page, per_page)
 
 
@@ -254,7 +220,7 @@ def get_dept_head_grievances(
     status: List[str] = None,
     sort_by: str = '-submitted_at'
 ) -> PaginatedResult:
-    """Get all grievances for a department head (all grievances in their department)"""
+    """Get all grievances for a department head"""
     return filter_and_paginate_grievances(
         queryset.filter(department_id=department_id),
         page=page,
@@ -342,3 +308,251 @@ def get_high_rated_grievances(
         min_rating=min_rating,
         sort_by='-citizen_rating'
     )
+
+
+<<<<<<< HEAD
+# ============= CACHING UTILITIES =============
+
+def get_cached_dashboard_stats(user_id: int) -> Dict[str, int]:
+    """
+    Fetches dashboard statistics from cache if available.
+    Expires in 10 minutes to maintain performance.
+    """
+    cache_key = f"grievance_stats_user_{user_id}"
+    stats = cache.get(cache_key)
+    
+    if not stats:
+        from .models import Grievance
+        # Filter stats based on user if they aren't Super Admin
+        # This is a generic count placeholder; you can refine logic
+        stats = {
+            'total': Grievance.objects.count(),
+            'resolved': Grievance.objects.filter(status='RESOLVED').count(),
+            'pending': Grievance.objects.filter(status__in=['SUBMITTED', 'IN_PROGRESS']).count(),
+        }
+        cache.set(cache_key, stats, 600)  # 600 seconds = 10 mins
+        
+    return stats
+
+
+=======
+>>>>>>> 6bbd386 (fix: updated feedback form integration)
+# ============= NOTIFICATION ENGINE (WEEK 3) =============
+
+class NotificationService:
+    @staticmethod
+    def send_sms(recipient_mobile: str, message: str, grievance=None):
+        """Sends SMS via MSG91 Flow API"""
+        log = NotificationLog.objects.create(
+            notification_type='SMS',
+            recipient=recipient_mobile,
+            message=message,
+            status='PENDING',
+            grievance=grievance
+        )
+
+        # To stop MSG91 from sending during local testing, you can comment the block below
+        url = "https://api.msg91.com/api/v5/flow/"
+        payload = {
+            "template_id": settings.MSG91_FLOW_ID,
+            "sender": settings.MSG91_SENDER_ID,
+            "mobiles": f"91{recipient_mobile}",
+            "var": message 
+        }
+        headers = {
+            "authkey": settings.MSG91_AUTH_KEY,
+            "content-type": "application/json"
+        }
+
+        try:
+            response = requests.post(url, data=json.dumps(payload), headers=headers)
+            if response.status_code == 200:
+                log.status = 'SENT'
+            else:
+                log.status = 'FAILED'
+                log.error_message = response.text
+        except Exception as e:
+            log.status = 'FAILED'
+            log.error_message = str(e)
+        
+        log.save()
+        return log.status == 'SENT'
+
+    @staticmethod
+    def send_email(recipient_email: str, subject: str, message: str, grievance=None):
+        """Sends Email via Gmail SMTP"""
+        log = NotificationLog.objects.create(
+            notification_type='EMAIL',
+            recipient=recipient_email,
+            subject=subject,
+            message=message,
+            status='PENDING',
+            grievance=grievance
+        )
+
+        try:
+            # Using EmailMessage for better header control
+            email = EmailMessage(
+                subject=subject,
+                body=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[recipient_email],
+            )
+            email.send(fail_silently=False)
+            log.status = 'SENT'
+        except Exception as e:
+            log.status = 'FAILED'
+            log.error_message = str(e)
+            print(f"SMTP Error: {e}") # Debugging in console
+        
+        log.save()
+        return log.status == 'SENT'
+    
+    # ============= NEW: HTML EMAIL METHOD =============
+    @staticmethod
+    def send_html_email(recipient_email: str, subject: str, template_name: str, grievance=None, context=None):
+        """
+        Send HTML email using Django templates with dynamic data extraction.
+        """
+        if context is None:
+            context = {}
+    
+        # Extract data from grievance object automatically
+        if grievance:
+            context.update({
+                'complaint_id': grievance.complaint_id,
+                'citizen_name': grievance.citizen_name,
+                'subject': grievance.subject,
+                'department': grievance.department.name if grievance.department else 'General',
+                'submitted_at': grievance.submitted_at,
+                'deadline': grievance.deadline,
+                'status': grievance.status,
+                'resolved_at': grievance.resolved_at,
+                'resolution_summary': grievance.resolution_summary,
+                'assigned_officer': grievance.assigned_to.get_full_name() if grievance.assigned_to else None,
+                'category': grievance.category.name if grievance.category else 'General',
+                'feedback_token': getattr(grievance, 'feedback_token', None),
+                'tracking_url': f"{getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')}/track/{grievance.complaint_id}",
+            })
+        
+        # Add status history for timeline (for status_update template)
+            if template_name == 'status_update':
+                history = grievance.history.all().order_by('-updated_at')[:5]
+                status_history = []
+                for h in history:
+                    status_history.append({
+                        'status': h.status,
+                        'status_display': dict(grievance.STATUS_CHOICES).get(h.status, h.status),
+                        'remarks': h.remarks,
+                        'updated_at': h.updated_at
+                    })
+                context['status_history'] = status_history
+                context['status_display'] = dict(grievance.STATUS_CHOICES).get(grievance.status, grievance.status)
+        
+        # Add common context
+        context.update({
+            'year': timezone.now().year,
+            'support_email': getattr(settings, 'SUPPORT_EMAIL', 'support@example.com'),
+            'system_name': getattr(settings, 'SYSTEM_NAME', 'Grievance Management System'),
+            'portal_url': getattr(settings, 'FRONTEND_URL', 'http://localhost:5173'),
+            'auto_close_days': getattr(settings, 'GRIEVANCE_AUTO_CLOSE_DAYS', 30),
+        })
+        
+        # Render HTML template
+        html_template_name = f'emails/{template_name}.html'
+        try:
+            html_content = render_to_string(html_template_name, context)
+            plain_message = strip_tags(html_content)
+        except Exception as e:
+            print(f"Template error: {e}")
+            html_content = context.get('message', 'Thank you for using our service.')
+            plain_message = html_content
+        
+        # Log and send email
+        log = NotificationLog.objects.create(
+            notification_type='EMAIL',
+            recipient=recipient_email,
+            subject=subject,
+            message=plain_message[:1000],
+            status='PENDING',
+            grievance=grievance
+        )
+        
+        try:
+            email = EmailMessage(
+                subject=subject,
+                body=html_content,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[recipient_email],
+            )
+            email.content_subtype = 'html'
+            email.send(fail_silently=False)
+            log.status = 'SENT'
+        except Exception as e:
+            log.status = 'FAILED'
+            log.error_message = str(e)
+            print(f"HTML Email Error: {e}")
+        
+        log.save()
+        return log.status == 'SENT'
+    
+    @staticmethod
+    def send_whatsapp(recipient_mobile: str, grievance=None):
+        """Sends WhatsApp message via Meta Cloud API using 'hello_world' template"""
+        
+        # CLEANER: Meta wants exactly '91' + '10-digit-number'
+        # This removes any '+', '-', or extra '91' if already present
+        clean_number = str(recipient_mobile).replace('+', '').strip()
+        if not clean_number.startswith('91'):
+            clean_number = f"91{clean_number}"
+        
+        # If the number is now 9191..., fix it
+        if clean_number.startswith('9191'):
+            clean_number = clean_number[2:]
+
+        log = NotificationLog.objects.create(
+            notification_type='WHATSAPP',
+            recipient=clean_number,
+            message="Meta: hello_world template",
+            status='PENDING',
+            grievance=grievance
+        )
+
+        url = f"https://graph.facebook.com/{settings.WHATSAPP_VERSION}/{settings.WHATSAPP_PHONE_ID}/messages"
+        headers = {
+            "Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}",
+            "Content-Type": "application/json"
+        }
+        
+        payload = {
+            "messaging_product": "whatsapp",
+            "to": clean_number,
+            "type": "template",
+            "template": {
+                "name": "hello_world",
+                "language": {"code": "en_US"}
+            }
+        }
+
+        try:
+            print(f"DEBUG: Attempting WhatsApp to {clean_number}...") # Watch Celery Term
+            response = requests.post(url, headers=headers, json=payload, timeout=10)
+            
+            if response.status_code == 200:
+                log.status = 'SENT'
+                print("DEBUG: WhatsApp Success!")
+            else:
+                log.status = 'FAILED'
+                log.error_message = response.text
+                print(f"DEBUG: WhatsApp Failed: {response.text}")
+        except Exception as e:
+            log.status = 'FAILED'
+            log.error_message = str(e)
+            print(f"DEBUG: WhatsApp Exception: {str(e)}")
+        
+        log.save()
+<<<<<<< HEAD
+        return log.status == 'SENT'
+=======
+        return log.status == 'SENT'
+>>>>>>> 6bbd386 (fix: updated feedback form integration)

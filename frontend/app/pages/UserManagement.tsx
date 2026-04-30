@@ -1,296 +1,197 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import Table from "../components/Table";
 import Modal from "../components/Modal";
 import FilterBar from "../components/FilterBar";
 import { useI18n } from "../lib/i18n";
+import { useQuery, useMutation } from "urql";
+import { GET_USERS, CREATE_USER, GET_DEPARTMENTS } from "../lib/queries";
 
 interface User {
   id: string;
-  name: string;
+  username: string; 
   email: string;
-  role: "admin" | "officer" | "citizen";
-  department: string;
-  status: "active" | "inactive" | "pending";
+  role: string;      // From UserProfile
+  isStaff: boolean; 
+  isActive: boolean; 
+  department?: {
+    id: string;
+    name: string;
+  };
   createdAt: string;
 }
 
 const UserManagement: React.FC = () => {
   const { t } = useI18n();
-  const [users, setUsers] = useState<User[]>([
-    {
-      id: "1",
-      name: "Admin User",
-      email: "admin@gms.gov.in",
-      role: "admin",
-      department: "Administration",
-      status: "active",
-      createdAt: "2025-01-01",
-    },
-    {
-      id: "2",
-      name: "Officer John",
-      email: "john@gms.gov.in",
-      role: "officer",
-      department: "Water Supply",
-      status: "active",
-      createdAt: "2025-01-05",
-    },
-    {
-      id: "3",
-      name: "Citizen Jane",
-      email: "jane@citizen.com",
-      role: "citizen",
-      department: "N/A",
-      status: "active",
-      createdAt: "2025-01-10",
-    },
-    {
-      id: "4",
-      name: "Officer Mike",
-      email: "mike@gms.gov.in",
-      role: "officer",
-      department: "Roads & Highways",
-      status: "pending",
-      createdAt: "2025-01-20",
-    },
-  ]);
 
+  // 1. DATA & MUTATIONS
+  const [{ data: userData, fetching: userFetching }, reExecuteUsers] = useQuery({ query: GET_USERS });
+  const [{ data: deptData }] = useQuery({ query: GET_DEPARTMENTS });
+  const [, createUser] = useMutation(CREATE_USER);
+
+  // UI States
   const [modalOpen, setModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [formData, setFormData] = useState<{
-    name: string;
-    email: string;
-    role: "admin" | "officer" | "citizen";
-    department: string;
-    status: "active" | "inactive" | "pending";
-  }>({
+  
+  const [formData, setFormData] = useState({
     name: "",
     email: "",
-    role: "citizen",
-    department: "",
-    status: "active",
+    password: "", 
+    role: "officer" as "admin" | "officer" | "dept_head",
+    departmentId: "",
   });
 
-  const filteredUsers = users.filter((user) => {
-    if (dateFrom && new Date(user.createdAt) < new Date(dateFrom))
-      return false;
-    if (dateTo && new Date(user.createdAt) > new Date(dateTo)) return false;
-    return true;
-  });
+  const users: User[] = userData?.users ?? [];
+  const departments = deptData?.departments ?? [];
+
+  const filteredUsers = useMemo(() => {
+    return users.filter((user) => {
+      if (dateFrom && user.createdAt && new Date(user.createdAt) < new Date(dateFrom)) return false;
+      if (dateTo && user.createdAt && new Date(user.createdAt) > new Date(dateTo)) return false;
+      return true;
+    });
+  }, [users, dateFrom, dateTo]);
 
   const handleOpenModal = (user?: User) => {
     if (user) {
       setSelectedUser(user);
       setIsEditing(true);
       setFormData({
-        name: user.name,
+        name: user.username,
         email: user.email,
-        role: user.role,
-        department: user.department,
-        status: user.status,
+        password: "",
+        role: user.role?.toLowerCase() === 'super_admin' ? 'admin' : (user.role?.toLowerCase() === 'dept_head' ? 'dept_head' : 'officer'),
+        departmentId: user.department?.id || "",
       });
     } else {
       setIsEditing(false);
       setSelectedUser(null);
-      setFormData({
-        name: "",
-        email: "",
-        role: "citizen",
-        department: "",
-        status: "active",
-      });
+      setFormData({ name: "", email: "", password: "", role: "officer", departmentId: "" });
     }
     setModalOpen(true);
   };
 
-  const handleSave = () => {
-    if (isEditing && selectedUser) {
-      setUsers(
-        users.map((u) => (u.id === selectedUser.id ? { ...u, ...formData } : u))
-      );
+  const handleSave = async () => {
+    if (isEditing) {
+      alert("Edit user mutation not implemented yet.");
     } else {
-      const newUser: User = {
-        id: Date.now().toString(),
-        ...formData,
-        createdAt: new Date().toISOString().split("T")[0],
-      };
-      setUsers([...users, newUser]);
+      const result = await createUser({
+        username: formData.name,
+        email: formData.email,
+        password: formData.password,
+        role: formData.role === 'admin' ? 'SUPER_ADMIN' : 
+              formData.role === 'dept_head' ? 'DEPT_HEAD' : 'OFFICER',
+        deptId: formData.departmentId || null
+      });
+
+      if (result.error) {
+        alert("Error: " + result.error.message);
+      } else {
+        setModalOpen(false);
+        reExecuteUsers({ requestPolicy: 'network-only' });
+      }
     }
-    setModalOpen(false);
   };
 
   const handleDelete = (user: User) => {
-    if (confirm(t("userMgmt.deleteConfirm", { name: user.name }))) {
-      setUsers(users.filter((u) => u.id !== user.id));
+    if (confirm(t("userMgmt.deleteConfirm", { name: user.username }))) {
+      console.log("Delete Request for ID:", user.id);
     }
   };
 
   const handleExport = () => {
-    const headers = [
-      t("common.idLabel"),
-      t("userMgmt.columns.name"),
-      t("userMgmt.columns.email"),
-      t("userMgmt.columns.role"),
-      t("userMgmt.columns.department"),
-      t("userMgmt.columns.status"),
-      t("userMgmt.columns.joined"),
-    ];
-    const rows = filteredUsers.map((u) => [
-      u.id,
-      u.name,
-      u.email,
-      u.role,
-      u.department,
-      u.status,
-      u.createdAt,
-    ]);
-
-    const csv =
-      [headers, ...rows].map((row) => row.join(",")).join("\n") + "\n";
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `users-${new Date().toISOString().split("T")[0]}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
-  };
-
-  const getRoleColor = (role: string) => {
-    switch (role) {
-      case "admin":
-        return "bg-red-100 text-red-800";
-      case "officer":
-        return "bg-blue-100 text-blue-800";
-      case "citizen":
-        return "bg-green-100 text-green-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "active":
-        return "bg-green-100 text-green-800";
-      case "inactive":
-        return "bg-gray-100 text-gray-800";
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
+  // 🚀 This triggers the Django view we just registered
+  const downloadUrl = "http://127.0.0.1:8000/api/reports/users/";
+  
+  // Open in new tab or current window to trigger download
+  window.open(downloadUrl, "_blank");
   };
 
   const columns = [
-    { key: "name", label: t("userMgmt.columns.name") },
+    { key: "username", label: t("userMgmt.columns.name") },
     { key: "email", label: t("userMgmt.columns.email") },
     {
       key: "role",
       label: t("userMgmt.columns.role"),
-      render: (role: string) => (
-        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getRoleColor(role)}`}>
-          {role === "admin"
-            ? t("userMgmt.role.admin")
-            : role === "officer"
-              ? t("userMgmt.role.officer")
-              : t("userMgmt.role.citizen")}
-        </span>
-      ),
+      render: (role: string) => {
+        const roleMap: Record<string, { label: string; color: string }> = {
+          SUPER_ADMIN: { label: "Super Admin", color: "bg-purple-100 text-purple-800" },
+          DEPT_HEAD: { label: "Dept Head", color: "bg-amber-100 text-amber-800" },
+          OFFICER: { label: "Officer", color: "bg-blue-100 text-blue-800" },
+          CITIZEN: { label: "Citizen", color: "bg-green-100 text-green-800" },
+        };
+        const config = roleMap[role] || { label: role, color: "bg-gray-100 text-gray-800" };
+        return (
+          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${config.color}`}>
+            {config.label}
+          </span>
+        );
+      },
     },
-    { key: "department", label: t("userMgmt.columns.department") },
+    { 
+      key: "department", 
+      label: "Department", 
+      render: (dept: any) => dept?.name || <span className="text-gray-400">N/A</span> 
+    },
     {
-      key: "status",
+      key: "isActive",
       label: t("userMgmt.columns.status"),
-      render: (status: string) => (
-        <span
-          className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(
-            status
-          )}`}
-        >
-          {status === "pending"
-            ? t("userMgmt.status.pending")
-            : status === "inactive"
-              ? t("userMgmt.status.inactive")
-              : t("userMgmt.status.active")}
+      render: (isActive: boolean) => (
+        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${isActive ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-800"}`}>
+          {isActive ? t("userMgmt.status.active") : t("userMgmt.status.inactive")}
         </span>
       ),
-    },
-    {
-      key: "createdAt",
-      label: t("userMgmt.columns.joined"),
-      render: (date: string) => new Date(date).toLocaleDateString(),
     },
   ];
 
   const stats = {
     total: users.length,
-    active: users.filter((u) => u.status === "active").length,
-    admins: users.filter((u) => u.role === "admin").length,
-    officers: users.filter((u) => u.role === "officer").length,
+    active: users.filter((u) => u.isActive).length,
+    officers: users.filter((u) => u.role === "OFFICER" || u.role === "DEPT_HEAD").length,
+    admins: users.filter((u) => u.role === "SUPER_ADMIN").length,
   };
+
+  if (userFetching) return <div className="p-10 text-center">Syncing with database...</div>;
 
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="container mx-auto px-4 py-8">
-        {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">
-              {t("userMgmt.title")}
-            </h1>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">{t("userMgmt.title")}</h1>
             <p className="text-gray-600">{t("userMgmt.subtitle")}</p>
           </div>
-          <button
-            onClick={() => handleOpenModal()}
-            className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
-          >
+          <button onClick={() => handleOpenModal()} className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors">
             <span className="material-symbols-outlined">person_add</span>
             {t("userMgmt.add")}
           </button>
         </div>
 
-        {/* Filters */}
         <div className="mb-8">
-          <FilterBar
-            dateFrom={dateFrom}
-            dateTo={dateTo}
-            onDateFromChange={setDateFrom}
-            onDateToChange={setDateTo}
-            onExport={handleExport}
-          />
+          <FilterBar dateFrom={dateFrom} dateTo={dateTo} onDateFromChange={setDateFrom} onDateToChange={setDateTo} onExport={handleExport} />
         </div>
 
-        {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
-            <p className="text-gray-600 text-sm font-medium mb-1">
-              {t("userMgmt.total")}
-            </p>
+            <p className="text-gray-600 text-sm font-medium mb-1">{t("userMgmt.total")}</p>
             <h3 className="text-3xl font-bold text-gray-900">{stats.total}</h3>
           </div>
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
             <p className="text-gray-600 text-sm font-medium mb-1">{t("userMgmt.active")}</p>
-            <h3 className="text-3xl font-bold text-green-600">
-              {stats.active}
-            </h3>
+            <h3 className="text-3xl font-bold text-green-600">{stats.active}</h3>
           </div>
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
             <p className="text-gray-600 text-sm font-medium mb-1">{t("userMgmt.officers")}</p>
-            <h3 className="text-3xl font-bold text-blue-600">
-              {stats.officers}
-            </h3>
+            <h3 className="text-3xl font-bold text-blue-600">{stats.officers}</h3>
           </div>
           <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
-            <p className="text-gray-600 text-sm font-medium mb-1">{t("userMgmt.admins")}</p>
-            <h3 className="text-3xl font-bold text-red-600">{stats.admins}</h3>
+            <p className="text-gray-600 text-sm font-medium mb-1">Admins</p>
+            <h3 className="text-3xl font-bold text-purple-600">{stats.admins}</h3>
           </div>
         </div>
 
-        {/* Table */}
         <Table
           columns={columns}
           data={filteredUsers}
@@ -312,7 +213,6 @@ const UserManagement: React.FC = () => {
         />
       </div>
 
-      {/* Modal */}
       <Modal
         isOpen={modalOpen}
         title={isEditing ? t("userMgmt.modal.editTitle") : t("userMgmt.modal.addTitle")}
@@ -322,88 +222,71 @@ const UserManagement: React.FC = () => {
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t("userMgmt.form.fullName")}
-            </label>
+            <label className="block text-sm font-bold text-gray-700 mb-1">{t("userMgmt.form.fullName")} (Username) *</label>
             <input
               type="text"
+              required
               value={formData.name}
-              onChange={(e) =>
-                setFormData({ ...formData, name: e.target.value })
-              }
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder={t("userMgmt.form.namePlaceholder")}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900 bg-white focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t("userMgmt.form.email")}
-            </label>
+            <label className="block text-sm font-bold text-gray-700 mb-1">{t("userMgmt.form.email")} *</label>
             <input
               type="email"
+              required
               value={formData.email}
-              onChange={(e) =>
-                setFormData({ ...formData, email: e.target.value })
-              }
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder={t("userMgmt.form.emailPlaceholder")}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900 bg-white focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t("userMgmt.form.role")}
-            </label>
-            <select
-              value={formData.role}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  role: e.target.value as "admin" | "officer" | "citizen",
-                })
-              }
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="citizen">{t("userMgmt.role.citizen")}</option>
-              <option value="officer">{t("userMgmt.role.officer")}</option>
-              <option value="admin">{t("userMgmt.role.admin")}</option>
-            </select>
-          </div>
+          {!isEditing && (
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1">Initial Password *</label>
+              <input
+                type="password"
+                required
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900 bg-white focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter password"
+              />
+            </div>
+          )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t("userMgmt.form.department")}
-            </label>
-            <input
-              type="text"
-              value={formData.department}
-              onChange={(e) =>
-                setFormData({ ...formData, department: e.target.value })
-              }
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder={t("userMgmt.form.departmentPlaceholder")}
-            />
-          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1">{t("userMgmt.form.role")} *</label>
+              <select
+                value={formData.role}
+                onChange={(e) => setFormData({ ...formData, role: e.target.value as any })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900 bg-white focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="officer">{t("userMgmt.role.officer")}</option>
+                <option value="dept_head">Department Head</option>
+                <option value="admin">Super Admin</option>
+              </select>
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t("userMgmt.form.status")}
-            </label>
-            <select
-              value={formData.status}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  status: e.target.value as "active" | "inactive" | "pending",
-                })
-              }
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="pending">{t("userMgmt.status.pending")}</option>
-              <option value="active">{t("userMgmt.status.active")}</option>
-              <option value="inactive">{t("userMgmt.status.inactive")}</option>
-            </select>
+            {formData.role !== 'admin' && (
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-1">Assign Department *</label>
+                <select
+                  required
+                  value={formData.departmentId}
+                  onChange={(e) => setFormData({ ...formData, departmentId: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900 bg-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">Select Dept</option>
+                  {departments.map((dept: any) => (
+                    <option key={dept.id} value={dept.id}>{dept.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
       </Modal>

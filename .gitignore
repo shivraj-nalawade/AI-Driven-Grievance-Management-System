@@ -206,3 +206,20 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+
+# User Uploaded Content
+backend/media/
+backend/grievance_attachments/
+
+node_modules/
+frontend/node_modules/
+frontend/build/
+frontend/dist/
+frontend/.react-router/
+frontend/.vite/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

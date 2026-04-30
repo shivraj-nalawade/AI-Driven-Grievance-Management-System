@@ -1,13 +1,41 @@
 import type { FC } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../lib/i18n";
-
+import { useQuery } from "urql";
+import { GET_DASHBOARD_STATS } from "../lib/queries";
+import { GET_HOME_PAGE_DATA } from "../lib/queries";
 const Home: FC = () => {
   const { t } = useI18n();
+
+  // 2. FETCH THE DATA
+  // const [{ data }] = useQuery({
+  //   query: GET_DASHBOARD_STATS,
+  // });
+  // const [{ data, fetching }] = useQuery({ query: GET_HOME_PAGE_DATA });
+  const [{ data, fetching }] = useQuery({ 
+    query: GET_HOME_PAGE_DATA,
+    requestPolicy: 'cache-first', // <-- THIS IS THE FIX
+  });
+
+  const statsData = data?.adminDashboardStats;
+  const departments = data?.departments ?? [];
+  // 3. UPDATE THE STATS ARRAY TO USE statsData
   const stats = [
-    { label: t("home.stats.resolved"), value: "14,500+", color: "text-gray-900" },
-    { label: t("home.stats.active"), value: "320", color: "text-gray-900" },
-    { label: t("home.stats.satisfaction"), value: "94%", color: "text-green-600" },
+    { 
+      label: t("home.stats.resolved"), 
+      value: statsData?.resolvedGrievances ?? "14,500+", // Fallback to your old number if loading
+      color: "text-gray-900" 
+    },
+    { 
+      label: t("home.stats.active"), 
+      value: statsData?.pendingGrievances ?? "320", 
+      color: "text-gray-900" 
+    },
+    { 
+      label: t("home.stats.satisfaction"), 
+      value: statsData?.userSatisfaction ? `${statsData.userSatisfaction}%` : "94%", 
+      color: "text-green-600" 
+    },
   ];
 
   const services = [
@@ -74,13 +102,13 @@ const Home: FC = () => {
                   <span className="material-symbols-outlined" aria-hidden="true">edit_square</span>
                   {t("home.hero.ctaLodge")}
                 </Link>
-                <button
-                  type="button"
-                  className="inline-flex items-center justify-center gap-2 bg-white border-2 border-gray-300 text-gray-900 font-bold px-8 py-4 rounded-xl hover:border-gray-400 transition-all focus-visible-ring touch-manipulation"
-                >
-                  <span className="material-symbols-outlined" aria-hidden="true">track_changes</span>
-                  {t("home.hero.ctaTrack")}
-                </button>
+                <Link
+                    to="/track"
+                    className="inline-flex items-center justify-center gap-2 bg-white border-2 border-gray-300 text-gray-900 font-bold px-8 py-4 rounded-xl hover:border-gray-400 transition-all focus-visible-ring touch-manipulation text-center"
+                  >
+                    <span className="material-symbols-outlined" aria-hidden="true">track_changes</span>
+                    {t("home.hero.ctaTrack")}
+                </Link>
               </div>
             </div>
 
@@ -204,6 +232,7 @@ const Home: FC = () => {
       </section>
 
       {/* Department Services Section */}
+      {/* Department Services Section */}
       <section className="bg-white py-16 md:py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-[1280px] mx-auto">
           <div className="flex flex-col sm:flex-row justify-between items-start gap-6 mb-12">
@@ -218,16 +247,21 @@ const Home: FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {services.map((service) => (
-              <article key={service.title} className="bg-gray-50 rounded-2xl p-6 hover:shadow-xl transition-all hover:-translate-y-1 border border-gray-100 group">
+            {/* ✅ FIXED: Now mapping over 'departments' from DB instead of static 'services' */}
+            {departments.map((dept: any) => (
+              <article key={dept.id} className="bg-gray-50 rounded-2xl p-6 hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer border border-gray-100 group touch-manipulation">
                 <div className="flex items-start justify-between mb-4">
                   <div className="w-14 h-14 rounded-full bg-cyan-50 flex items-center justify-center text-cyan-600 group-hover:bg-cyan-500 group-hover:text-white transition-colors">
-                    <span className="material-symbols-outlined text-2xl" aria-hidden="true">{service.icon}</span>
+                    <span className="material-symbols-outlined text-2xl" aria-hidden="true">
+                      {dept.icon || "account_balance"}
+                    </span>
                   </div>
                   <span className="material-symbols-outlined text-gray-400 group-hover:text-cyan-500 transition-colors" aria-hidden="true">arrow_outward</span>
                 </div>
-                <h3 className="text-lg font-bold text-slate-900 mb-2">{service.title}</h3>
-                <p className="text-sm text-slate-600 leading-relaxed">{service.desc}</p>
+                <h3 className="text-lg font-bold text-slate-900 mb-2">{dept.name}</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {dept.description || "Lodge complaints and track services for this department."}
+                </p>
               </article>
             ))}
           </div>
