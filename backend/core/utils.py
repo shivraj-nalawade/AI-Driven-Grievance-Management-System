@@ -310,6 +310,7 @@ def get_high_rated_grievances(
     )
 
 
+<<<<<<< HEAD
 # ============= CACHING UTILITIES =============
 
 def get_cached_dashboard_stats(user_id: int) -> Dict[str, int]:
@@ -334,6 +335,8 @@ def get_cached_dashboard_stats(user_id: int) -> Dict[str, int]:
     return stats
 
 
+=======
+>>>>>>> 6bbd386 (fix: updated feedback form integration)
 # ============= NOTIFICATION ENGINE (WEEK 3) =============
 
 class NotificationService:
@@ -548,4 +551,8 @@ class NotificationService:
             print(f"DEBUG: WhatsApp Exception: {str(e)}")
         
         log.save()
+<<<<<<< HEAD
         return log.status == 'SENT'
+=======
+        return log.status == 'SENT'
+>>>>>>> 6bbd386 (fix: updated feedback form integration)
