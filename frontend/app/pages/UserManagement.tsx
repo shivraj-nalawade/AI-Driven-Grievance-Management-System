@@ -102,11 +102,19 @@ const UserManagement: React.FC = () => {
   };
 
   const handleExport = () => {
-  // 🚀 This triggers the Django view we just registered
-  const downloadUrl = "http://127.0.0.1:8000/api/reports/users/";
-  
-  // Open in new tab or current window to trigger download
-  window.open(downloadUrl, "_blank");
+    // 1. Grab your JWT token from local storage
+    const token = localStorage.getItem("token"); // (Make sure this matches what you called it in your Login component!)
+    
+    if (!token) {
+      alert("Authentication token missing. Please log in again.");
+      return;
+    }
+
+    // 2. Attach the token to the end of the URL
+    const downloadUrl = `http://127.0.0.1:8000/api/reports/users/?token=${token}`;
+    
+    // 3. Trigger download
+    window.open(downloadUrl, "_blank");
   };
 
   const columns = [
