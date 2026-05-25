@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation } from "urql";
-import { SUBMIT_FEEDBACK_MUTATION } from "../lib/queries";
+import { SUBMIT_FEEDBACK_MUTATION } from "../lib/queriesNew";
 
 interface FeedbackFormProps {
   complaintId: string;

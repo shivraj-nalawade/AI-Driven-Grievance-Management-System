@@ -4,7 +4,7 @@ import ChartComponent from "../components/ChartComponent";
 import FilterBar from "../components/FilterBar";
 import { useQuery } from "urql";
 // import { GET_GRIEVANCES } from "../lib/queries";
-import { GET_DASHBOARD_STATS } from "../lib/queries";
+import { GET_DASHBOARD_STATS } from "../lib/queriesNew";
 import { useI18n } from "../lib/i18n";
 
 interface Grievance {

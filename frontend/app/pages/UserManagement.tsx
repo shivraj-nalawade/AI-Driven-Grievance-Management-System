@@ -4,7 +4,7 @@ import Modal from "../components/Modal";
 import FilterBar from "../components/FilterBar";
 import { useI18n } from "../lib/i18n";
 import { useQuery, useMutation } from "urql";
-import { GET_USERS, CREATE_USER, GET_DEPARTMENTS } from "../lib/queries";
+import { GET_USERS, CREATE_USER, GET_DEPARTMENTS } from "../lib/queriesNew";
 
 interface User {
   id: string;

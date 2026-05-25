@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router"; 
 import { useMutation } from "urql"; 
 import { useI18n } from "../lib/i18n";
-import { LOGIN_MUTATION } from "../lib/queries";
+import { LOGIN_MUTATION } from "../lib/queriesNew";
 
 const Login: FC = () => {
   const { t } = useI18n();

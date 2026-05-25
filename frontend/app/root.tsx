@@ -11,7 +11,7 @@ import { Provider } from "urql";
 
 import type { Route } from "./+types/root";
 import { I18nProvider, useI18n } from "./lib/i18n";
-import { getUrqlClient } from "./lib/urqlClient";
+import { getUrqlClient } from "./lib/urqlClientNew";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [

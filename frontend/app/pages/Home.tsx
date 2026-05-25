@@ -2,8 +2,8 @@ import type { FC } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../lib/i18n";
 import { useQuery } from "urql";
-import { GET_DASHBOARD_STATS } from "../lib/queries";
-import { GET_HOME_PAGE_DATA } from "../lib/queries";
+import { GET_DASHBOARD_STATS } from "../lib/queriesNew";
+import { GET_HOME_PAGE_DATA } from "../lib/queriesNew";
 const Home: FC = () => {
   const { t } = useI18n();
 

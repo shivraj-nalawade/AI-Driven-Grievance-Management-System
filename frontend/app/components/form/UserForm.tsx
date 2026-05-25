@@ -6,7 +6,7 @@ import { useMutation, useQuery } from "urql";
 import { gql } from "urql";
 import { Input, Button } from "../common";
 import { Checkbox, Select, TextArea } from ".";
-import { GET_DEPARTMENTS } from "../../lib/queries";
+import { GET_DEPARTMENTS } from "../../lib/queriesNew";
 
 const CREATE_USER_MUTATION = gql`
   mutation CreateUser(

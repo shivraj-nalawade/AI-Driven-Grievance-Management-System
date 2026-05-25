@@ -4,7 +4,7 @@ import Modal from "../components/Modal";
 import FilterBar from "../components/FilterBar";
 import { useI18n } from "../lib/i18n";
 import { useQuery, useMutation } from "urql";
-import { GET_DEPARTMENTS, CREATE_DEPARTMENT } from "../lib/queries"; // Ensure CREATE_DEPARTMENT is exported in queries.ts
+import { GET_DEPARTMENTS, CREATE_DEPARTMENT } from "../lib/queriesNew"; // Ensure CREATE_DEPARTMENT is exported in queries.ts
 
 // 1. Updated Interface
 interface Department {
