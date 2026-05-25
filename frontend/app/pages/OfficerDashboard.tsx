@@ -47,26 +47,32 @@ const OfficerDashboard: React.FC = () => {
   const [search, setSearch] = useState<string>("");
 
   // ✅ NEW: Handle CSV Download
-  const handleDownloadReport = () => {
-  // 1. Force the IP to 127.0.0.1 to match your Admin Login session
-  const exportUrl = "http://127.0.0.1:8000/api/reports/download/";
+ const handleDownloadReport = () => {
+    // 1. Grab your JWT token (so Django knows who you are)
+    const token = localStorage.getItem("token"); 
+    
+    if (!token) {
+      alert("Authentication token missing. Please log in again.");
+      return;
+    }
 
-  // 2. Use the "Hidden Anchor" method. 
-  // This is better than window.open because it handles the download stream 
-  // and session headers more reliably in modern browsers.
-  const link = document.createElement('a');
-  link.href = exportUrl;
-  
-  // This tells the browser to download instead of navigate
-  link.setAttribute('download', `Grievance_Report_${new Date().toLocaleDateString()}.csv`);
-  
-  // Ensure the browser sees this as a top-level request so it sends cookies
-  link.target = "_blank"; 
+    // 2. Attach the token to the URL so the <a> tag sends it securely
+    const exportUrl = `http://127.0.0.1:8000/api/reports/download/?token=${token}`;
 
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-};
+    // 3. YOUR ORIGINAL "Hidden Anchor" method (Kept exactly as it is!)
+    const link = document.createElement('a');
+    link.href = exportUrl;
+    
+    // This tells the browser to download instead of navigate
+    link.setAttribute('download', `Grievance_Report_${new Date().toLocaleDateString()}.csv`);
+    
+    // Ensure the browser sees this as a top-level request
+    link.target = "_blank"; 
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
   // 2. THE HOOK: Translating "Open" (UI) to "SUBMITTED" (Backend)
   const [{ data, fetching, error }] = useQuery({
     query: GET_MY_GRIEVANCES,
