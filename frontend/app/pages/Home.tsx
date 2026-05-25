@@ -53,32 +53,22 @@ const Home: FC = () => {
     <>
       {/* Updates Ticker */}
       <div className="bg-blue-900 text-white overflow-hidden py-3 relative flex items-center" role="region" aria-label={t("home.updates")}>
-        <style>{`
-          @keyframes scroll {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-100%); }
-          }
-          .ticker-content {
-            animation: scroll 20s linear infinite;
-            display: flex;
-            gap: 4rem;
-            white-space: nowrap;
-          }
-          .ticker-content:hover {
-            animation-play-state: paused;
-          }
-        `}</style>
         <div className="absolute left-0 top-0 bottom-0 bg-blue-900 z-10 px-4 flex items-center font-bold text-xs uppercase tracking-wider whitespace-nowrap">
           <span className="material-symbols-outlined text-yellow-300 text-sm mr-2" aria-hidden="true">notifications_active</span>
           {t("home.updates")}
         </div>
-        <div className="w-full overflow-hidden ml-28 sm:ml-32" aria-live="polite">
-          <div className="ticker-content">
+        <div className="w-full overflow-hidden ml-28 sm:ml-32" aria-live="off">
+          <div className="ticker-track">
             <span>{t("home.update1")}</span>
             <span>{t("home.update2")}</span>
             <span>{t("home.update3")}</span>
             <span>{t("home.update1")}</span>
             <span>{t("home.update2")}</span>
+            <span aria-hidden="true">{t("home.update1")}</span>
+            <span aria-hidden="true">{t("home.update2")}</span>
+            <span aria-hidden="true">{t("home.update3")}</span>
+            <span aria-hidden="true">{t("home.update1")}</span>
+            <span aria-hidden="true">{t("home.update2")}</span>
           </div>
         </div>
       </div>
@@ -124,18 +114,6 @@ const Home: FC = () => {
 
             {/* Right Image */}
             <div className="hidden lg:flex lg:justify-end">
-              <style>{`
-                @keyframes cityPulse {
-                  0%, 100% { opacity: 1; }
-                  50% { opacity: 0.8; }
-                }
-                .building { animation: cityPulse 4s ease-in-out infinite; }
-                .building-1 { animation-delay: 0s; }
-                .building-2 { animation-delay: 0.3s; }
-                .building-3 { animation-delay: 0.6s; }
-                .building-4 { animation-delay: 0.9s; }
-                .building-5 { animation-delay: 1.2s; }
-              `}</style>
               <div className="bg-gradient-to-b from-teal-950 via-teal-900 to-teal-800 rounded-3xl p-12 text-white relative overflow-hidden w-full max-w-md aspect-square flex items-end justify-center pb-8 shadow-2xl">
                 <svg viewBox="0 0 600 500" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice">
                   <defs>
@@ -157,7 +135,7 @@ const Home: FC = () => {
                   <circle cx="300" cy="100" r="400" fill="url(#buildGrad1)" opacity="0.1"/>
                   
                   {/* Building 1 - Left Small */}
-                  <g className="building building-1">
+                  <g className="city-building city-building-1">
                     <polygon points="80,400 100,250 140,250 160,400" fill="url(#buildGrad2)" stroke="rgba(94,234,212,0.3)" strokeWidth="1.5"/>
                     <line x1="100" y1="270" x2="140" y2="270" stroke="rgba(94,234,212,0.4)" strokeWidth="1"/>
                     <line x1="100" y1="295" x2="140" y2="295" stroke="rgba(94,234,212,0.4)" strokeWidth="1"/>
@@ -169,7 +147,7 @@ const Home: FC = () => {
                   </g>
                   
                   {/* Building 2 - Center Tall */}
-                  <g className="building building-2">
+                  <g className="city-building city-building-2">
                     <polygon points="140,380 160,80 220,80 240,380" fill="url(#buildGrad3)" stroke="rgba(94,234,212,0.4)" strokeWidth="2"/>
                     <line x1="160" y1="110" x2="220" y2="110" stroke="rgba(94,234,212,0.5)" strokeWidth="1"/>
                     <line x1="160" y1="145" x2="220" y2="145" stroke="rgba(94,234,212,0.5)" strokeWidth="1"/>
@@ -187,7 +165,7 @@ const Home: FC = () => {
                   </g>
                   
                   {/* Building 3 - Right Tall Center */}
-                  <g className="building building-3">
+                  <g className="city-building city-building-3">
                     <polygon points="220,360 245,120 305,120 330,360" fill="url(#buildGrad2)" stroke="rgba(94,234,212,0.35)" strokeWidth="1.8"/>
                     <line x1="245" y1="150" x2="305" y2="150" stroke="rgba(94,234,212,0.4)" strokeWidth="1"/>
                     <line x1="245" y1="185" x2="305" y2="185" stroke="rgba(94,234,212,0.4)" strokeWidth="1"/>
@@ -200,7 +178,7 @@ const Home: FC = () => {
                   </g>
                   
                   {/* Building 4 - Right Tall */}
-                  <g className="building building-4">
+                  <g className="city-building city-building-4">
                     <polygon points="300,390 330,90 380,90 410,390" fill="url(#buildGrad3)" stroke="rgba(94,234,212,0.4)" strokeWidth="2"/>
                     <line x1="330" y1="120" x2="380" y2="120" stroke="rgba(94,234,212,0.5)" strokeWidth="1"/>
                     <line x1="330" y1="160" x2="380" y2="160" stroke="rgba(94,234,212,0.5)" strokeWidth="1"/>
@@ -216,7 +194,7 @@ const Home: FC = () => {
                   </g>
                   
                   {/* Building 5 - Far Right */}
-                  <g className="building building-5">
+                  <g className="city-building city-building-5">
                     <polygon points="390,420 410,280 450,280 470,420" fill="url(#buildGrad2)" stroke="rgba(94,234,212,0.3)" strokeWidth="1.5"/>
                     <line x1="410" y1="305" x2="450" y2="305" stroke="rgba(94,234,212,0.4)" strokeWidth="1"/>
                     <line x1="410" y1="335" x2="450" y2="335" stroke="rgba(94,234,212,0.4)" strokeWidth="1"/>
@@ -271,7 +249,7 @@ const Home: FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {/* ✅ FIXED: Now mapping over 'departments' from DB instead of static 'services' */}
             {departments.map((dept: any) => (
-              <div key={dept.id} className="bg-gray-50 rounded-2xl p-6 hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer border border-gray-100 group touch-manipulation">
+              <article key={dept.id} className="bg-gray-50 rounded-2xl p-6 hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer border border-gray-100 group touch-manipulation">
                 <div className="flex items-start justify-between mb-4">
                   <div className="w-14 h-14 rounded-full bg-cyan-50 flex items-center justify-center text-cyan-600 group-hover:bg-cyan-500 group-hover:text-white transition-colors">
                     <span className="material-symbols-outlined text-2xl" aria-hidden="true">
@@ -284,7 +262,7 @@ const Home: FC = () => {
                 <p className="text-sm text-slate-600 leading-relaxed">
                   {dept.description || "Lodge complaints and track services for this department."}
                 </p>
-              </div>
+              </article>
             ))}
           </div>
         </div>

@@ -3,6 +3,7 @@ import { Outlet } from "react-router";
 import Header from "./Header";
 import Footer from "./Footer";
 import { I18nProvider, useI18n } from "../lib/i18n";
+import { ErrorBoundary } from "./common";
 import { Toaster } from "react-hot-toast";
 
 const LayoutContent: FC = () => {
@@ -12,8 +13,14 @@ const LayoutContent: FC = () => {
     <div className="bg-background-light dark:bg-background-dark min-h-screen flex flex-col">
       <Header />
 
-      <main className="flex-grow">
-        <Outlet />
+      <main id="main-content" className="flex-grow" data-locale={locale}>
+        <div key={locale}>
+          <ErrorBoundary>
+            <div className="motion-safe-fade-in">
+              <Outlet />
+            </div>
+          </ErrorBoundary>
+        </div>
       </main>
 
       <Footer />

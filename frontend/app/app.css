@@ -23,6 +23,13 @@ body {
   outline-offset: 2px;
 }
 
+@supports not selector(:focus-visible) {
+  .focus-visible-ring:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+}
+
 .touch-manipulation {
   touch-action: manipulation;
 }
@@ -42,7 +49,80 @@ body {
   animation: fadeInUp 480ms ease-out both;
 }
 
+.motion-safe-fade-in {
+  animation: fadeInUp 420ms ease-out both;
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-track {
+  display: flex;
+  gap: 4rem;
+  width: max-content;
+  white-space: nowrap;
+  will-change: transform;
+  animation: marqueeScroll 24s linear infinite;
+}
+
+.ticker-track:hover,
+.ticker-track:focus-within {
+  animation-play-state: paused;
+}
+
+@keyframes cityPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.84;
+  }
+}
+
+.city-building {
+  animation: cityPulse 4s ease-in-out infinite;
+}
+
+.city-building-1 {
+  animation-delay: 0s;
+}
+
+.city-building-2 {
+  animation-delay: 0.3s;
+}
+
+.city-building-3 {
+  animation-delay: 0.6s;
+}
+
+.city-building-4 {
+  animation-delay: 0.9s;
+}
+
+.city-building-5 {
+  animation-delay: 1.2s;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .motion-safe-fade-in,
+  .ticker-track,
+  .city-building,
+  .city-building-1,
+  .city-building-2,
+  .city-building-3,
+  .city-building-4,
+  .city-building-5 {
+    animation: none !important;
+    transform: none !important;
+  }
+
   *,
   *::before,
   *::after {
