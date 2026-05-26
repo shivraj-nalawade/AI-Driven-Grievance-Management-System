@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useId } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 
 type FileUploadPreviewProps = {
@@ -51,6 +51,7 @@ export function FileUploadPreview({
     [maxSizeMb, onFileChange],
   );
 
+  const inputId = useId();
   const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const nextFile = event.target.files?.[0] ?? null;
     validateAndSetFile(nextFile);
@@ -101,16 +102,14 @@ export function FileUploadPreview({
       >
         <input
           type="file"
+          id={inputId}
           accept={ACCEPTED_TYPES.join(",")}
           className="hidden"
-          id="officer-file-upload"
           onChange={handleFileInputChange}
+          aria-describedby={error ? `${inputId}-error` : undefined}
         />
 
-        <label
-          htmlFor="officer-file-upload"
-          className="flex flex-col items-center justify-center gap-1 cursor-pointer"
-        >
+        <label htmlFor={inputId} className="flex flex-col items-center justify-center gap-1 cursor-pointer">
           <span className="material-symbols-outlined text-slate-500 dark:text-slate-300 text-3xl">
             upload_file
           </span>
@@ -126,7 +125,7 @@ export function FileUploadPreview({
       </div>
 
       {error && (
-        <p className="text-xs font-medium text-red-500 dark:text-red-400">
+        <p id={`${inputId}-error`} className="text-xs font-medium text-red-500 dark:text-red-400">
           {error}
         </p>
       )}

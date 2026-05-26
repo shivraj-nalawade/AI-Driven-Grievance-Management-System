@@ -1,3 +1,4 @@
+import React, { useId } from "react";
 import type { FC } from "react";
 
 interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
@@ -20,16 +21,22 @@ const Select: FC<SelectProps> = ({
   disabled = false,
   ...props
 }) => {
+  const generatedId = useId();
+  const selectId = props.id ?? generatedId;
+  const describedBy = error ? `${selectId}-error` : helperText ? `${selectId}-help` : undefined;
   return (
     <div className={fullWidth ? "w-full" : ""}>
       {label && (
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+        <label htmlFor={selectId} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           {label}
           {props.required && <span className="text-danger ml-1">*</span>}
         </label>
       )}
       <select
+        id={selectId}
         disabled={disabled}
+        aria-describedby={describedBy}
+        aria-invalid={!!error}
         className={`
           w-full px-4 py-2 rounded-lg
           border border-gray-300 dark:border-gray-600
@@ -45,7 +52,7 @@ const Select: FC<SelectProps> = ({
         {...props}
       >
         {placeholder && (
-          <option value="" disabled selected>
+          <option value="" disabled>
             {placeholder}
           </option>
         )}
@@ -55,9 +62,13 @@ const Select: FC<SelectProps> = ({
           </option>
         ))}
       </select>
-      {error && <p className="text-sm text-danger mt-1">{error}</p>}
+      {error && (
+        <p id={`${selectId}-error`} className="text-sm text-danger mt-1">
+          {error}
+        </p>
+      )}
       {helperText && !error && (
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+        <p id={`${selectId}-help`} className="text-sm text-gray-500 dark:text-gray-400 mt-1">
           {helperText}
         </p>
       )}

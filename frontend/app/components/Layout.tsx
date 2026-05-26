@@ -11,9 +11,10 @@ const LayoutContent: FC = () => {
 
   return (
     <div className="bg-background-light dark:bg-background-dark min-h-screen flex flex-col">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 bg-white text-sm p-2 rounded-md shadow">Skip to content</a>
       <Header />
 
-      <main id="main-content" className="flex-grow" data-locale={locale}>
+      <main id="main-content" role="main" className="flex-grow" data-locale={locale}>
         <div key={locale}>
           <ErrorBoundary>
             <div className="motion-safe-fade-in">

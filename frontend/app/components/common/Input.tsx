@@ -1,3 +1,4 @@
+import React, { useId } from "react";
 import type { FC, InputHTMLAttributes, ReactNode } from "react";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -18,22 +19,32 @@ const Input: FC<InputProps> = ({
   disabled = false,
   ...props
 }) => {
+  const generatedId = useId();
+  const inputId = props.id ?? generatedId;
+  const describedBy = error
+    ? `${inputId}-error`
+    : helperText
+    ? `${inputId}-help`
+    : undefined;
   return (
     <div className={fullWidth ? "w-full" : ""}>
       {label && (
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+        <label htmlFor={inputId} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           {label}
           {props.required && <span className="text-danger ml-1">*</span>}
         </label>
       )}
       <div className="relative">
         {icon && (
-          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500">
+          <div aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500">
             {icon}
           </div>
         )}
         <input
+          id={inputId}
           disabled={disabled}
+          aria-describedby={describedBy}
+          aria-invalid={!!error}
           className={`
             w-full px-4 py-2 rounded-lg
             border border-gray-300 dark:border-gray-600
@@ -50,9 +61,13 @@ const Input: FC<InputProps> = ({
           {...props}
         />
       </div>
-      {error && <p className="text-sm text-danger mt-1">{error}</p>}
+      {error && (
+        <p id={`${inputId}-error`} className="text-sm text-danger mt-1">
+          {error}
+        </p>
+      )}
       {helperText && !error && (
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+        <p id={`${inputId}-help`} className="text-sm text-gray-500 dark:text-gray-400 mt-1">
           {helperText}
         </p>
       )}

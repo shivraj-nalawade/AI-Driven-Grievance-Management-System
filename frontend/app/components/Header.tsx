@@ -80,10 +80,10 @@ const Header: FC = () => {
                 account_balance
               </span>
             </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">
+            <div aria-hidden>
+              <div className="text-xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">
                 {t("app.name")}
-              </h1>
+              </div>
               <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">
                 {t("app.tagline")}
               </span>
