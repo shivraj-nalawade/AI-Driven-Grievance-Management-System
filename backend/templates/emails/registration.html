@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grievance Registered - {{ complaint_id }}</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f7fa;
+        }
+        .container {
+            max-width: 650px;
+            margin: 20px auto;
+            padding: 0;
+            background-color: #ffffff;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 35px 25px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+            font-weight: 600;
+        }
+        .header p {
+            margin: 10px 0 0;
+            opacity: 0.9;
+        }
+        .content {
+            padding: 35px 30px;
+            background: white;
+        }
+        .greeting {
+            font-size: 18px;
+            margin-bottom: 20px;
+        }
+        .complaint-id-box {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 25px 0;
+            border: 2px dashed #667eea;
+        }
+        .complaint-id-box h2 {
+            margin: 0;
+            color: #667eea;
+            font-size: 32px;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 1px;
+        }
+        .complaint-id-box small {
+            color: #666;
+        }
+        .details-table {
+            width: 100%;
+            margin: 25px 0;
+            border-collapse: collapse;
+        }
+        .details-table td {
+            padding: 12px 8px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .details-table td:first-child {
+            font-weight: 600;
+            width: 35%;
+            color: #555;
+        }
+        .details-table td:last-child {
+            color: #333;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            background: #4CAF50;
+            color: white;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .deadline-highlight {
+            color: #ff9800;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .info-box {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #2196F3;
+        }
+        .button {
+            display: inline-block;
+            padding: 14px 28px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-weight: 600;
+            text-align: center;
+        }
+        .footer {
+            background: #f8f9fa;
+            padding: 25px;
+            text-align: center;
+            font-size: 13px;
+            color: #999;
+            border-top: 1px solid #eee;
+        }
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+        @media only screen and (max-width: 600px) {
+            .content {
+                padding: 20px;
+            }
+            .details-table td:first-child {
+                width: 40%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>✅ Grievance Registered Successfully</h1>
+            <p>Your complaint has been received and is being processed</p>
+        </div>
+        
+        <div class="content">
+            <div class="greeting">
+                Dear <strong>{{ citizen_name }}</strong>,
+            </div>
+            
+            <p>Thank you for submitting your grievance through the Grievance Management System. We have successfully registered your complaint and it will be addressed on priority.</p>
+            
+            <div class="complaint-id-box">
+                <h2>{{ complaint_id }}</h2>
+                <small>🔑 Keep this ID for tracking your grievance</small>
+            </div>
+            
+            <table class="details-table">
+                <tr>
+                    <td>📋 Subject:</td>
+                    <td><strong>{{ subject }}</strong></td>
+                </tr>
+                <tr>
+                    <td>🏢 Department:</td>
+                    <td>{{ department }}</td>
+                </tr>
+                <tr>
+                    <td>📂 Category:</td>
+                    <td>{{ category|default:"General" }}</td>
+                </tr>
+                <tr>
+                    <td>📅 Submitted On:</td>
+                    <td>{{ submitted_at|date:"F d, Y" }} at {{ submitted_at|date:"h:i A" }}</td>
+                </tr>
+                <tr>
+                    <td>🔄 Current Status:</td>
+                    <td><span class="status-badge">SUBMITTED</span></td>
+                </tr>
+                <tr>
+                    <td>⏰ Expected Resolution:</td>
+                    <td><span class="deadline-highlight">{{ deadline|date:"F d, Y" }}</span></td>
+                </tr>
+                {% if assigned_officer %}
+                <tr>
+                    <td>👤 Assigned Officer:</td>
+                    <td>{{ assigned_officer }}</td>
+                </tr>
+                {% endif %}
+            </table>
+            
+            <div class="info-box">
+                <strong>ℹ️ What happens next?</strong><br>
+                1. Our team will review your grievance within 24 hours<br>
+                2. It will be assigned to the appropriate officer<br>
+                3. You will receive updates at every stage<br>
+                4. Resolution will be provided by the deadline shown above
+            </div>
+            
+            <p style="text-align: center;">
+                <a href="{{ tracking_url|default:'#' }}" class="button">🔍 Track Your Grievance</a>
+            </p>
+            
+            <p>You can reply to this email if you have any additional information to add.</p>
+            
+            <p>Best regards,<br>
+            <strong>{{ system_name }} Team</strong></p>
+        </div>
+        
+        <div class="footer">
+            <p>&copy; {{ year }} {{ system_name }}. All rights reserved.</p>
+            <p>📧 Support: <a href="mailto:{{ support_email }}">{{ support_email }}</a> | 🌐 Portal: {{ portal_url|default:"#" }}</p>
+            <p><small>This is an automated message from the Grievance Management System. Please do not reply directly to this email.</small></p>
+        </div>
+    </div>
+</body>
+</html>

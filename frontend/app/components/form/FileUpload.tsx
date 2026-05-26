@@ -1,5 +1,5 @@
+import React, { useState, useId } from "react";
 import type { FC, InputHTMLAttributes } from "react";
-import { useState } from "react";
 
 interface FileUploadProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label?: string;
@@ -23,6 +23,9 @@ const FileUpload: FC<FileUploadProps> = ({
   disabled = false,
   ...props
 }) => {
+  const generatedId = useId();
+  const inputId = props.id ?? generatedId;
+  const describedBy = (error || uploadError) ? `${inputId}-error` : helperText ? `${inputId}-help` : undefined;
   const [fileName, setFileName] = useState<string>("");
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [uploadError, setUploadError] = useState<string>("");
@@ -73,7 +76,7 @@ const FileUpload: FC<FileUploadProps> = ({
   return (
     <div className={fullWidth ? "w-full" : ""}>
       {label && (
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+        <label htmlFor={inputId} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           {label}
           {props.required && <span className="text-danger ml-1">*</span>}
         </label>
@@ -91,10 +94,14 @@ const FileUpload: FC<FileUploadProps> = ({
         `}
       >
         <input
+          id={inputId}
           type="file"
           disabled={disabled}
+          aria-describedby={describedBy}
+          aria-label={label ?? "File upload"}
           onChange={handleFileChange}
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          accept={acceptedFormats.length > 0 ? acceptedFormats.join(",") : props.accept}
           {...props}
         />
 
@@ -139,17 +146,18 @@ const FileUpload: FC<FileUploadProps> = ({
         <div className="mt-4">
           <img
             src={previewUrl}
-            alt="Preview"
+            alt={fileName || "Preview image"}
+            onError={() => setPreviewUrl("")}
             className="max-h-48 mx-auto rounded-lg"
           />
         </div>
       )}
 
       {(error || uploadError) && (
-        <p className="text-sm text-danger mt-2">{error || uploadError}</p>
+        <p id={`${inputId}-error`} className="text-sm text-danger mt-2">{error || uploadError}</p>
       )}
       {helperText && !error && !uploadError && (
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+        <p id={`${inputId}-help`} className="text-sm text-gray-500 dark:text-gray-400 mt-2">
           {helperText}
         </p>
       )}

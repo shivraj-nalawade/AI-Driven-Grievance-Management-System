@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Grievance Closed - {{ complaint_id }}</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f4f7fa;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 650px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #607D8B 0%, #455A64 100%);
+            color: white;
+            padding: 35px 25px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+        }
+        .content {
+            padding: 35px 30px;
+        }
+        .feedback-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            margin: 25px 0;
+        }
+        .feedback-box h3 {
+            margin: 0 0 10px;
+            font-size: 24px;
+        }
+        .rating-stars {
+            font-size: 40px;
+            letter-spacing: 5px;
+            color: #FFD700;
+            margin: 20px 0;
+        }
+        .feedback-btn {
+            display: inline-block;
+            padding: 15px 35px;
+            background: white;
+            color: #667eea;
+            text-decoration: none;
+            border-radius: 50px;
+            font-weight: bold;
+            font-size: 16px;
+            margin: 20px 0;
+            transition: transform 0.2s;
+        }
+        .feedback-btn:hover {
+            transform: scale(1.05);
+        }
+        .token-box {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            margin: 20px 0;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .resolution-summary {
+            background: #e8f5e9;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #4CAF50;
+        }
+        .info-table {
+            width: 100%;
+            margin: 20px 0;
+            border-collapse: collapse;
+        }
+        .info-table td {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        .info-table td:first-child {
+            font-weight: 600;
+            width: 40%;
+        }
+        .footer {
+            background: #f8f9fa;
+            padding: 25px;
+            text-align: center;
+            font-size: 13px;
+            color: #999;
+        }
+        .button-secondary {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #607D8B;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔒 Grievance Closed</h1>
+            <p>ID: {{ complaint_id }}</p>
+        </div>
+        
+        <div class="content">
+            <p>Dear <strong>{{ citizen_name }}</strong>,</p>
+            
+            <p>Your grievance has been <strong>automatically closed</strong> as it remained in 'Resolved' state for {{ auto_close_days|default:30 }} days.</p>
+            
+            {% if resolution_summary %}
+            <div class="resolution-summary">
+                <strong>📋 Resolution Summary:</strong><br>
+                {{ resolution_summary }}
+            </div>
+            {% endif %}
+            
+            <table class="info-table">
+                <tr>
+                    <td>📅 Grievance Submitted:</td>
+                    <td>{{ submitted_at|date:"F d, Y" }}</td>
+                </tr>
+                <tr>
+                    <td>✅ Resolved On:</td>
+                    <td>{{ resolved_at|date:"F d, Y" }}</td>
+                </tr>
+                <tr>
+                    <td>🔒 Closed On:</td>
+                    <td>{{ closed_at|date:"F d, Y" }}</td>
+                </tr>
+                <tr>
+                    <td>🏢 Department:</td>
+                    <td>{{ department }}</td>
+                </tr>
+            </table>
+            
+            <div class="feedback-box">
+                <h3>⭐ We Value Your Feedback!</h3>
+                <div class="rating-stars">
+                    ★ ★ ★ ★ ★
+                </div>
+                <p>Help us improve our services by rating your experience</p>
+                <a href="{{ feedback_link }}" class="feedback-btn">📝 Submit Your Feedback</a>
+                <p style="font-size: 12px; margin-top: 15px; opacity: 0.9;">This will take less than a minute</p>
+            </div>
+            
+            <div class="token-box">
+                <strong>🔑 Your Feedback Token:</strong><br>
+                {{ feedback_token }}<br>
+                <small>Use this token if the link doesn't work</small>
+            </div>
+            
+            <p>Your feedback helps us:</p>
+            <ul>
+                <li>✓ Improve response quality</li>
+                <li>✓ Train our officers better</li>
+                <li>✓ Enhance citizen satisfaction</li>
+            </ul>
+            
+            <p style="text-align: center;">
+                <a href="{{ tracking_url|default:'#' }}" class="button-secondary">View Grievance History</a>
+            </p>
+            
+            <p>Thank you for using our grievance management system.</p>
+        </div>
+        
+        <div class="footer">
+            <p>&copy; {{ year }} {{ system_name }}</p>
+            <p>📧 {{ support_email }} | 🌐 {{ portal_url|default:"gms.portal" }}</p>
+            <p><small>This is an automated closure notification. Please do not reply.</small></p>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import React, { useId } from "react";
 import type { FC, InputHTMLAttributes } from "react";
 
 interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
@@ -12,12 +13,18 @@ const Checkbox: FC<CheckboxProps> = ({
   disabled = false,
   ...props
 }) => {
+  const generatedId = useId();
+  const checkboxId = props.id ?? generatedId;
+  const describedBy = error ? `${checkboxId}-error` : undefined;
   return (
     <div>
       <div className="flex items-center gap-3">
         <input
           type="checkbox"
+          id={checkboxId}
           disabled={disabled}
+          aria-describedby={describedBy}
+          aria-invalid={!!error}
           className={`
             w-4 h-4 rounded border-gray-300 dark:border-gray-600
             text-primary bg-white dark:bg-gray-900
@@ -30,7 +37,7 @@ const Checkbox: FC<CheckboxProps> = ({
           {...props}
         />
         {label && (
-          <label className="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
+          <label htmlFor={checkboxId} className="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
             {label}
           </label>
         )}

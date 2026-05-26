@@ -9,6 +9,7 @@ const Header: FC = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [showLangToast, setShowLangToast] = useState(false);
   const prevLocaleRef = useRef(locale);
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
 
   const navItems = [
     { to: "/", label: t("nav.home") },
@@ -45,6 +46,24 @@ const Header: FC = () => {
     prevLocaleRef.current = locale;
   }, [locale]);
 
+  useEffect(() => {
+    if (!isMobileOpen) {
+      document.body.style.overflow = "";
+      return;
+    }
+
+    document.body.style.overflow = "hidden";
+
+    const focusable = mobileMenuRef.current?.querySelector<HTMLElement>(
+      "button, a[href], select, textarea, input, [tabindex]:not([tabindex='-1'])",
+    );
+    focusable?.focus();
+
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isMobileOpen]);
+
   const isActive = (path: string) =>
     path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
 
@@ -61,10 +80,10 @@ const Header: FC = () => {
                 account_balance
               </span>
             </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">
+            <div aria-hidden>
+              <div className="text-xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">
                 {t("app.name")}
-              </h1>
+              </div>
               <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">
                 {t("app.tagline")}
               </span>
@@ -172,7 +191,9 @@ const Header: FC = () => {
             id="mobile-menu"
             role="dialog"
             aria-modal="true"
-            className="absolute right-0 top-0 h-full w-80 bg-white dark:bg-[#1e2327] shadow-2xl border-l border-gray-200 dark:border-gray-700 flex flex-col"
+            aria-label={t("nav.menu")}
+            ref={mobileMenuRef}
+            className="absolute right-0 top-0 h-full w-80 bg-white dark:bg-[#1e2327] shadow-2xl border-l border-gray-200 dark:border-gray-700 flex flex-col animate-fade-in"
           >
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
               <span className="text-sm font-semibold text-gray-600 dark:text-gray-300">
