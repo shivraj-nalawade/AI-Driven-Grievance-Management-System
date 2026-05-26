@@ -30,6 +30,7 @@ const GrievanceForm: React.FC = () => {
     fullName: '', mobile: '', email: '', department: '', subject: '', location: '', description: '',
   });
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // ✅ Fetch departments from database
   const [{ data: deptData, fetching: loadingDepts }] = useQuery({ query: GET_DEPARTMENTS });
@@ -48,10 +49,16 @@ const GrievanceForm: React.FC = () => {
 
   const handleNext = async () => {
     if (currentStep === 'identity') {
-      if (!formData.fullName || !formData.mobile) return alert("Please fill identity details");
+      if (!formData.fullName || !formData.mobile) {
+        setFormError('Please fill identity details: name and mobile are required');
+        return setTimeout(() => setFormError(null), 5000);
+      }
       setCurrentStep('details');
     } else if (currentStep === 'details') {
-      if (!formData.department || !formData.subject) return alert("Please select a department and subject");
+      if (!formData.department || !formData.subject) {
+        setFormError('Please select a department and subject');
+        return setTimeout(() => setFormError(null), 5000);
+      }
       setCurrentStep('review');
     } else if (currentStep === 'review') {
       
@@ -74,7 +81,7 @@ const GrievanceForm: React.FC = () => {
       });
 
       if (result.error) {
-        alert("Submission failed: " + result.error.message);
+        setFormError("Submission failed: " + result.error.message);
       } else if (result.data?.submitGrievance?.grievance) {
         const realId = result.data.submitGrievance.grievance.complaintId;
         setFormData(prev => ({ ...prev, grievanceId: realId }));
@@ -145,6 +152,14 @@ const GrievanceForm: React.FC = () => {
         </div>
 
         <div className="bg-white rounded-[2rem] shadow-xl border border-slate-200 p-8 sm:p-12 overflow-hidden">
+          {formError && (
+            <div className="max-w-xl mx-auto">
+              <div role="alert" aria-live="assertive" tabIndex={-1} className="mb-4 p-4 rounded-md bg-red-50 border border-red-200 text-red-900">
+                <p className="font-semibold mb-1">There was a problem</p>
+                <p className="text-sm">{formError}</p>
+              </div>
+            </div>
+          )}
           {currentStep === 'identity' && (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
               <input type="text" id="fullName" placeholder="Full Name" value={formData.fullName} onChange={handleInputChange} 
@@ -182,23 +197,42 @@ const GrievanceForm: React.FC = () => {
                   className="w-full border border-slate-200 rounded-2xl p-4 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 outline-none bg-white shadow-sm resize-none" />
               </div>
 
-              <div className="border-2 border-dashed border-slate-200 rounded-[2rem] p-8 text-center bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer group"
-                onClick={() => fileInputRef.current?.click()}>
-                <input type="file" ref={fileInputRef} hidden multiple onChange={(e) => handleFileUpload(e.target.files)} />
-                <span className="material-symbols-outlined text-cyan-500 text-4xl mb-2 group-hover:scale-110 transition-transform">cloud_upload</span>
-                <p className="text-sm font-bold text-slate-600">Upload Photos or Documents</p>
-                <p className="text-xs text-slate-400 mt-1">PNG, JPG or PDF (Max 5MB)</p>
+              <div className="max-w-2xl mx-auto">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full border-2 border-dashed border-slate-200 rounded-[2rem] p-8 text-center bg-slate-50/50 hover:bg-slate-50 transition-colors group"
+                  aria-label="Upload photos or documents"
+                >
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    hidden
+                    multiple
+                    accept="image/png,image/jpeg,image/jpg,application/pdf"
+                    onChange={(e) => handleFileUpload(e.target.files)}
+                    aria-label="Upload files"
+                  />
+
+                  <span className="material-symbols-outlined text-cyan-500 text-4xl mb-2 group-hover:scale-110 transition-transform">cloud_upload</span>
+                  <p className="text-sm font-bold text-slate-600">Upload Photos or Documents</p>
+                  <p className="text-xs text-slate-400 mt-1">PNG, JPG or PDF (Max 5MB)</p>
+                </button>
               </div>
 
               {uploadedFiles.length > 0 && (
                 <div className="flex gap-4 flex-wrap">
                   {uploadedFiles.map(file => (
                     <div key={file.id} className="w-20 h-20 rounded-xl border border-slate-200 overflow-hidden relative group shadow-sm">
-                      <img src={file.preview} className="w-full h-full object-cover" alt="preview" />
-                      <div className="absolute inset-0 bg-red-500/80 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white cursor-pointer transition-opacity"
-                        onClick={(e) => { e.stopPropagation(); setUploadedFiles(prev => prev.filter(f => f.id !== file.id)); }}>
-                         <span className="material-symbols-outlined">delete</span>
-                      </div>
+                      <img src={file.preview} className="w-full h-full object-cover" alt={file.file?.name || 'preview'} onError={(e) => { (e.target as HTMLImageElement).src = '/placeholder.png'; }} />
+                      <button
+                        type="button"
+                        aria-label={`Remove ${file.file.name}`}
+                        onClick={(e) => { e.stopPropagation(); setUploadedFiles(prev => prev.filter(f => f.id !== file.id)); }}
+                        className="absolute inset-0 bg-red-500/80 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity"
+                      >
+                        <span className="material-symbols-outlined">delete</span>
+                      </button>
                     </div>
                   ))}
                 </div>

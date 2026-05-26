@@ -1,3 +1,4 @@
+import React, { useId } from "react";
 import type { FC, TextareaHTMLAttributes, ReactNode } from "react";
 
 interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -18,17 +19,23 @@ const TextArea: FC<TextAreaProps> = ({
   disabled = false,
   ...props
 }) => {
+  const generatedId = useId();
+  const textareaId = props.id ?? generatedId;
+  const describedBy = error ? `${textareaId}-error` : helperText ? `${textareaId}-help` : undefined;
   return (
     <div className={fullWidth ? "w-full" : ""}>
       {label && (
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+        <label htmlFor={textareaId} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           {label}
           {props.required && <span className="text-danger ml-1">*</span>}
         </label>
       )}
       <textarea
+        id={textareaId}
         disabled={disabled}
         rows={rows}
+        aria-describedby={describedBy}
+        aria-invalid={!!error}
         className={`
           w-full px-4 py-3 rounded-lg
           border border-gray-300 dark:border-gray-600
@@ -44,9 +51,13 @@ const TextArea: FC<TextAreaProps> = ({
         `}
         {...props}
       />
-      {error && <p className="text-sm text-danger mt-1">{error}</p>}
+      {error && (
+        <p id={`${textareaId}-error`} className="text-sm text-danger mt-1">
+          {error}
+        </p>
+      )}
       {helperText && !error && (
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+        <p id={`${textareaId}-help`} className="text-sm text-gray-500 dark:text-gray-400 mt-1">
           {helperText}
         </p>
       )}
