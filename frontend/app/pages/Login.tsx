@@ -9,33 +9,42 @@ const Login: FC = () => {
   const { t } = useI18n();
   const navigate = useNavigate();
 
-  // 1. Added State to track what the user types
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  // 2. Setup the urql mutation hook
   const [{ fetching: loading }, executeMutation] = useMutation(LOGIN_MUTATION);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    // 3. Fire the real mutation to Django
     const result = await executeMutation({ username, password });
 
-    // 🔍 DEBUGGING: Print Django's exact response to the browser console!
-    console.log("DJANGO RESPONSE:", result);
-
     if (result.error) {
-      // If Django rejects the request entirely (Network error)
       setError("Network error. Please try again.");
     } else if (result.data?.tokenAuth?.token) {
-      // 4. Success! Save the token and redirect to the dashboard
+      // 1. Save the authentication token
       localStorage.setItem("token", result.data.tokenAuth.token);
+
+      // 2. 🌟 NEW: Extract and save User Role and Department ID
+      const user = result.data.tokenAuth.user;
+      if (user) {
+        // Save Role (Normalize to uppercase for consistency)
+        localStorage.setItem("user_role", (user.role || "OFFICER").toUpperCase());
+        
+        // Save Department ID if it exists (for Dept Heads/Officers)
+        if (user.department && user.department.id) {
+          localStorage.setItem("user_dept_id", String(user.department.id));
+        } else {
+          // If Super Admin, remove the ID so it doesn't filter the table
+          localStorage.removeItem("user_dept_id"); 
+        }
+      }
+
+      // 3. Redirect to the admin dashboard
       navigate("/admin"); 
     } else {
-      // 🚨 THE FIX: Catch the silent GraphQL failure when the password is wrong
       setError("Invalid username or password. Please try again.");
     }
   };

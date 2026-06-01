@@ -160,11 +160,30 @@ export const CREATE_USER = `
 `;
 
 // NEW: Mutation to log the user in and get a JWT token
+// export const LOGIN_MUTATION = gql`
+//   mutation TokenAuth($username: String!, $password: String!) {
+//     tokenAuth(username: $username, password: $password) {
+//       token
+//       payload
+//     }
+//   }
+// `;
+
+// NEW: Mutation to log the user in and get a JWT token + Role + Dept ID
 export const LOGIN_MUTATION = gql`
   mutation TokenAuth($username: String!, $password: String!) {
     tokenAuth(username: $username, password: $password) {
       token
       payload
+      # 🌟 NEW: Explicitly request the User's Role and Department!
+      user {
+        id
+        username
+        role
+        department {
+          id
+        }
+      }
     }
   }
 `;
@@ -182,19 +201,37 @@ export const SUBMIT_GRIEVANCE_MUTATION = gql`
 `;
 
 // NEW: Mutation to submit feedback
+// export const SUBMIT_FEEDBACK_MUTATION = gql`
+//   mutation SubmitFeedback($complaintId: String!, $mobile: String!, $rating: Int!, $comments: String) {
+//     submitFeedback(input: {
+//       complaintId: $complaintId,
+//       mobile: $mobile,
+//       rating: $rating,
+//       comments: $comments
+//     }) {
+//       feedback {
+//         id
+//         rating
+//         comments
+//       }
+//     }
+//   }
+// `;
 export const SUBMIT_FEEDBACK_MUTATION = gql`
-  mutation SubmitFeedback($complaintId: String!, $mobile: String!, $rating: Int!, $comments: String) {
-    submitFeedback(input: {
-      complaintId: $complaintId,
-      mobile: $mobile,
-      rating: $rating,
+  mutation SubmitFeedback(
+    $complaintId: String!
+    $mobile: String!
+    $rating: Int!
+    $comments: String
+  ) {
+    submitFeedback(
+      complaintId: $complaintId
+      mobile: $mobile
+      rating: $rating
       comments: $comments
-    }) {
-      feedback {
-        id
-        rating
-        comments
-      }
+    ) {
+      # 🔐 FIXED: Requesting __typename resolves the field selection error safely
+      __typename 
     }
   }
 `;

@@ -392,7 +392,7 @@ class AddSimpleDepartmentMutation(graphene.Mutation):
             raise Exception(f"Failed to create department: {str(e)}")
 
 class CreateUserMutation(graphene.Mutation):
-    """Admin-only: Create system users (Super Admin only)"""
+    """Admin & Dept Head: Create system users (Role-Based Access)"""
     class Arguments:
         username = graphene.String(required=True)
         email = graphene.String(required=True)
@@ -405,10 +405,30 @@ class CreateUserMutation(graphene.Mutation):
     @login_required
     def mutate(self, info, username, email, password, role, department_id=None):
         admin_user = info.context.user
-        admin_profile = UserProfile.objects.get(user=admin_user)
-        if admin_profile.role != 'SUPER_ADMIN':
-            raise Exception("Only Super Admins can add system users.")
+        
+        try:
+            admin_profile = UserProfile.objects.get(user=admin_user)
+        except UserProfile.DoesNotExist:
+            raise Exception("Unauthorized: User profile not found.")
 
+        # 1. 🔐 NEW SECURITY LOGIC: Super Admin vs Dept Head
+        if admin_profile.role == 'SUPER_ADMIN':
+            # Super Admins bypass all restrictions
+            pass 
+            
+        elif admin_profile.role == 'DEPT_HEAD':
+            # Dept Heads can ONLY create Officers
+            if role != 'OFFICER':
+                raise Exception("[GraphQL] Department Heads can only create Officers.")
+                
+            # 🌟 BULLETPROOF SECURITY FIX: 
+            # Ignore whatever ID the frontend sent, and FORCE the new user into the Dept Head's own department!
+            department_id = admin_profile.department_id
+        else:
+            # Block regular Officers and Citizens from hitting this endpoint directly
+            raise Exception("[GraphQL] Only Super Admins and Department Heads can add system users.")
+
+        # 2. Create the Django Auth User
         user = User.objects.create_user(
             username=username,
             email=email,
@@ -416,6 +436,7 @@ class CreateUserMutation(graphene.Mutation):
             is_staff=True 
         )
 
+        # 3. Create the UserProfile
         UserProfile.objects.create(
             user=user,
             role=role,

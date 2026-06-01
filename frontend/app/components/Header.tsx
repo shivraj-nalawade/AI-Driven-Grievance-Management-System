@@ -8,6 +8,7 @@ const Header: FC = () => {
   const location = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [showLangToast, setShowLangToast] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false); // 👈 Track auth session status
   const prevLocaleRef = useRef(locale);
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -19,6 +20,27 @@ const Header: FC = () => {
     { to: "/faq", label: t("nav.faq") },
     { to: "/officer", label: t("nav.officer") },
   ];
+
+  // 🌟 Check for active token on load and hook listener for local storage changes
+  useEffect(() => {
+    const checkAuthStatus = () => {
+      const token = localStorage.getItem("token");
+      setIsLoggedIn(!!token);
+    };
+    
+    checkAuthStatus();
+    window.addEventListener("storage", checkAuthStatus);
+    return () => window.removeEventListener("storage", checkAuthStatus);
+  }, [location.pathname]); // Re-evaluates state dynamically on route navigation sweeps
+
+  // Clear session variables and redirect home on logout
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("user_role");
+    setIsLoggedIn(false);
+    window.location.href = "/"; // Absolute routing refresh re-mounts application state cleanly
+  };
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
@@ -73,8 +95,7 @@ const Header: FC = () => {
         <div className="flex items-center justify-between gap-4">
 
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 touch-manipulation" aria-label={t("nav.home")}
-          >
+          <Link to="/" className="flex items-center gap-3 touch-manipulation" aria-label={t("nav.home")}>
             <div className="size-10 flex items-center justify-center bg-primary/10 rounded-lg text-primary">
               <span className="material-symbols-outlined text-[28px]" aria-hidden="true">
                 account_balance
@@ -122,7 +143,7 @@ const Header: FC = () => {
             )}
           </nav>
 
-          {/* Actions */}
+          {/* Actions Bar Container */}
           <div className="flex items-center gap-4">
             <div className="hidden lg:flex items-center bg-gray-100 dark:bg-gray-800 rounded-full px-3 h-10 w-64 transition-all focus-within:ring-2 focus-within:ring-primary/20">
               <span className="material-symbols-outlined text-gray-500 text-[20px]" aria-hidden="true">
@@ -157,14 +178,24 @@ const Header: FC = () => {
               </select>
             </div>
 
-
-            <Link
-              to="/login"
-              className="inline-flex items-center gap-2 text-sm font-semibold px-4 h-10 rounded-lg transition-all duration-150 shadow-sm bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white focus-visible-ring touch-manipulation"
-            >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">login</span>
-              <span className="sm:inline">{t("nav.login")}</span>
-            </Link>
+            {/* 🌟 DYNAMIC CONTAINER: Shifts context natively on session updates */}
+            {isLoggedIn ? (
+              <button
+                onClick={handleLogout}
+                className="inline-flex items-center gap-2 text-sm font-semibold px-4 h-10 rounded-lg transition-all duration-150 shadow-sm bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white focus-visible-ring touch-manipulation"
+              >
+                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+                <span className="sm:inline">Logout</span>
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-2 text-sm font-semibold px-4 h-10 rounded-lg transition-all duration-150 shadow-sm bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white focus-visible-ring touch-manipulation"
+              >
+                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">login</span>
+                <span className="sm:inline">{t("nav.login")}</span>
+              </Link>
+            )}
 
             <button
               type="button"
@@ -180,6 +211,7 @@ const Header: FC = () => {
         </div>
       </div>
 
+      {/* Mobile Drawer Overlay Dialog Component */}
       {isMobileOpen && (
         <div className="md:hidden fixed inset-0 z-40">
           <div

@@ -4,6 +4,7 @@ import ComplaintList from "../components/ComplaintList";
 import Pagination from "../components/Pagination";
 import { useQuery, gql } from "urql";
 import { useI18n } from "../lib/i18n";
+import { useNavigate } from "react-router"; // 👈 Handled via your existing import block
 
 // 1. DYNAMIC QUERY: Using the logged-in session
 const GET_MY_GRIEVANCES = gql`
@@ -37,6 +38,7 @@ const PAGE_SIZE = 10;
 
 const OfficerDashboard: React.FC = () => {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
 
   // Filter States
@@ -46,8 +48,30 @@ const OfficerDashboard: React.FC = () => {
   const [dateTo, setDateTo] = useState<string>("");
   const [search, setSearch] = useState<string>("");
 
+  // 🔐 NEW: Frontend Route Guard Check
+  // Redirects unauthenticated users immediately if no session token is saved in memory
+  useEffect(() => {
+    const activeToken = localStorage.getItem("token");
+    if (!activeToken) {
+      navigate("/login");
+    }
+  }, [navigate]);
+
+  // 🌟 NEW: Clean Session Tear Down Handler
+  const handleLogout = () => {
+    // Completely wipe out both active tokens found in your Local Storage context
+    localStorage.removeItem("token");
+    localStorage.removeItem("authToken");
+    
+    // Clear any extra profile flags if yours has any configured
+    localStorage.removeItem("user_role");
+    
+    // Force a absolute path wipe straight to login route
+    window.location.href = "/login";
+  };
+
   // ✅ NEW: Handle CSV Download
- const handleDownloadReport = () => {
+  const handleDownloadReport = () => {
     // 1. Grab your JWT token (so Django knows who you are)
     const token = localStorage.getItem("token"); 
     
@@ -73,6 +97,7 @@ const OfficerDashboard: React.FC = () => {
     link.click();
     document.body.removeChild(link);
   };
+
   // 2. THE HOOK: Translating "Open" (UI) to "SUBMITTED" (Backend)
   const [{ data, fetching, error }] = useQuery({
     query: GET_MY_GRIEVANCES,
@@ -151,7 +176,7 @@ const OfficerDashboard: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-4">
-          {/* ✅ NEW: Download Button */}
+          {/* Export CSV Button */}
           <button 
             onClick={handleDownloadReport}
             className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-emerald-900/20 active:scale-95 group"
@@ -160,6 +185,17 @@ const OfficerDashboard: React.FC = () => {
               file_download
             </span>
             Export CSV
+          </button>
+
+          {/* 🌟 NEW: Interactive Logout Action Button */}
+          <button 
+            onClick={handleLogout}
+            className="flex items-center gap-2 bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-400 hover:text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-lg active:scale-95 duration-300"
+          >
+            <span className="material-symbols-outlined text-xl">
+              logout
+            </span>
+            Logout
           </button>
 
           <div className="text-sm text-slate-400 bg-slate-800/50 border border-slate-700 px-4 py-2.5 rounded-xl">

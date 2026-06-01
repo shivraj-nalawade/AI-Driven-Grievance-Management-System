@@ -1,39 +1,47 @@
 import type { FC } from "react";
+import { useMemo } from "react"; // 👈 Added useMemo import for satisfaction calculation
 import { Link } from "react-router";
 import { useI18n } from "../lib/i18n";
 import { useQuery } from "urql";
-import { GET_DASHBOARD_STATS } from "../lib/queriesNew";
 import { GET_HOME_PAGE_DATA } from "../lib/queriesNew";
+
 const Home: FC = () => {
   const { t } = useI18n();
 
-  // 2. FETCH THE DATA
-  // const [{ data }] = useQuery({
-  //   query: GET_DASHBOARD_STATS,
-  // });
-  // const [{ data, fetching }] = useQuery({ query: GET_HOME_PAGE_DATA });
   const [{ data, fetching }] = useQuery({ 
     query: GET_HOME_PAGE_DATA,
-    requestPolicy: 'cache-first', // <-- THIS IS THE FIX
+    requestPolicy: 'cache-first',
   });
 
   const statsData = data?.adminDashboardStats;
   const departments = data?.departments ?? [];
-  // 3. UPDATE THE STATS ARRAY TO USE statsData
+
+  // 🌟 REQUIRED FIX: Dynamically compute satisfaction percentage from live database aggregates
+  const satisfactionRate = useMemo(() => {
+    if (!statsData) return "94%";
+    const resolved = statsData.resolvedGrievances ?? 0;
+    const pending = statsData.pendingGrievances ?? 0;
+    const total = resolved + pending;
+    
+    if (total === 0) return "94%"; // Keep clean fallback if database is completely empty
+    return `${Math.min(100, Math.round((resolved / total) * 100))}%`;
+  }, [statsData]);
+
+  // 3. UPDATED THE STATS ARRAY TO USE LIVE BACKEND METRICS
   const stats = [
     { 
       label: t("home.stats.resolved"), 
-      value: statsData?.resolvedGrievances ?? "14,500+", // Fallback to your old number if loading
+      value: statsData?.resolvedGrievances !== undefined ? statsData.resolvedGrievances : "14,500+", 
       color: "text-gray-900" 
     },
     { 
       label: t("home.stats.active"), 
-      value: statsData?.pendingGrievances ?? "320", 
+      value: statsData?.pendingGrievances !== undefined ? statsData.pendingGrievances : "320", 
       color: "text-gray-900" 
     },
     { 
       label: t("home.stats.satisfaction"), 
-      value: statsData?.userSatisfaction ? `${statsData.userSatisfaction}%` : "94%", 
+      value: satisfactionRate, 
       color: "text-green-600" 
     },
   ];
@@ -222,7 +230,7 @@ const Home: FC = () => {
             {stats.map((stat) => (
               <div key={stat.label} className="text-center py-4">
                 <div className={`text-5xl md:text-6xl font-black ${stat.color} mb-3`}>
-                  {stat.value}
+                  {fetching ? "..." : stat.value}
                 </div>
                 <div className="text-slate-600 text-lg font-semibold">{stat.label}</div>
               </div>
@@ -231,7 +239,6 @@ const Home: FC = () => {
         </div>
       </section>
 
-      {/* Department Services Section */}
       {/* Department Services Section */}
       <section className="bg-white py-16 md:py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-[1280px] mx-auto">
@@ -247,7 +254,6 @@ const Home: FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* ✅ FIXED: Now mapping over 'departments' from DB instead of static 'services' */}
             {departments.map((dept: any) => (
               <article key={dept.id} className="bg-gray-50 rounded-2xl p-6 hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer border border-gray-100 group touch-manipulation">
                 <div className="flex items-start justify-between mb-4">

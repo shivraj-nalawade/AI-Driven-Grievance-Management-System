@@ -118,24 +118,19 @@ class Query(graphene.ObjectType):
 
     def resolve_admin_dashboard_stats(self, info):
         """
-        Day 15-16: Dashboard statistics with aggregations and annotations.
+        Dashboard statistics with aggregations. Accessible by the public landing page.
         """
         user = info.context.user
-        if not user.is_authenticated or not user.is_staff:
-            return None
 
-        # 1. System-wide Aggregations
+        # 1. System-wide Aggregations (Safe to expose to the public landing page)
         base_stats = Grievance.objects.aggregate(
             total=Count('id'),
-            # CHANGE 'OPEN' TO 'SUBMITTED' (or whatever matches your model choices)
-            pending=Count('id', filter=Q(status='SUBMITTED')), 
+            pending=Count('id', filter=Q(status='SUBMITTED') | Q(status='IN_PROGRESS')), 
             progress=Count('id', filter=Q(status='IN_PROGRESS')),
             resolved=Count('id', filter=Q(status='RESOLVED'))
         )
 
         # 2. Performance Metric: Average Resolution Time
-        # FIXED: Using 'history' instead of 'statushistory' 
-        # Also added a check for resolved_at for better accuracy
         avg_res = Grievance.objects.filter(status='RESOLVED').annotate(
             duration=F('resolved_at') - F('submitted_at')
         ).aggregate(Avg('duration'))
@@ -144,23 +139,24 @@ class Query(graphene.ObjectType):
         if avg_res['duration__avg']:
             avg_days = round(avg_res['duration__avg'].total_seconds() / 86400, 1)
 
-        # 3. Department Breakdown: Using Annotation
-        depts = Department.objects.filter(is_active=True).annotate(
-            t_count=Count('grievance'),
-            r_count=Count('grievance', filter=Q(grievance__status='RESOLVED')),
-            p_count=Count('grievance', filter=Q(grievance__status='OPEN'))
-        )
-
+        # 🔐 Restrict detailed department-by-department breakdowns to staff members only
         dept_list = []
-        for d in depts:
-            rate = (d.r_count / d.t_count * 100) if d.t_count > 0 else 0
-            dept_list.append(DepartmentStatType(
-                name=d.name,
-                total_count=d.t_count,
-                resolved_count=d.r_count,
-                pending_count=d.p_count,
-                resolution_rate=round(rate, 1)
-            ))
+        if user and user.is_authenticated and user.is_staff:
+            # 🌟 FIXED: Changed status filters from 'OPEN' to match database choices ('SUBMITTED' & 'IN_PROGRESS')
+            depts = Department.objects.filter(is_active=True).annotate(
+                t_count=Count('grievance'),
+                r_count=Count('grievance', filter=Q(grievance__status='RESOLVED')),
+                p_count=Count('grievance', filter=Q(grievance__status='SUBMITTED') | Q(grievance__status='IN_PROGRESS'))
+            )
+            for d in depts:
+                rate = (d.r_count / d.t_count * 100) if d.t_count > 0 else 0
+                dept_list.append(DepartmentStatType(
+                    name=d.name,
+                    total_count=d.t_count,
+                    resolved_count=d.r_count,
+                    pending_count=d.p_count,
+                    resolution_rate=round(rate, 1)
+                ))
 
         return AdminDashboardStatsType(
             total_grievances=base_stats['total'],

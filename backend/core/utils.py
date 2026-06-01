@@ -17,6 +17,8 @@ from django.template.loader import render_to_string
 from django.utils.html import strip_tags
 from .models import NotificationLog
 
+from twilio.rest import Client
+
 T = TypeVar('T', bound=Model)
 
 
@@ -336,10 +338,227 @@ def get_cached_dashboard_stats(user_id: int) -> Dict[str, int]:
 
 # ============= NOTIFICATION ENGINE (WEEK 3) =============
 
+# class NotificationService:
+#     @staticmethod
+#     def send_sms(recipient_mobile: str, message: str, grievance=None):
+#         """Sends SMS via MSG91 Flow API"""
+#         log = NotificationLog.objects.create(
+#             notification_type='SMS',
+#             recipient=recipient_mobile,
+#             message=message,
+#             status='PENDING',
+#             grievance=grievance
+#         )
+
+#         # To stop MSG91 from sending during local testing, you can comment the block below
+#         url = "https://api.msg91.com/api/v5/flow/"
+#         payload = {
+#             "template_id": settings.MSG91_FLOW_ID,
+#             "sender": settings.MSG91_SENDER_ID,
+#             "mobiles": f"91{recipient_mobile}",
+#             "var": message 
+#         }
+#         headers = {
+#             "authkey": settings.MSG91_AUTH_KEY,
+#             "content-type": "application/json"
+#         }
+
+#         try:
+#             response = requests.post(url, data=json.dumps(payload), headers=headers)
+#             if response.status_code == 200:
+#                 log.status = 'SENT'
+#             else:
+#                 log.status = 'FAILED'
+#                 log.error_message = response.text
+#         except Exception as e:
+#             log.status = 'FAILED'
+#             log.error_message = str(e)
+        
+#         log.save()
+#         return log.status == 'SENT'
+
+#     @staticmethod
+#     def send_email(recipient_email: str, subject: str, message: str, grievance=None):
+#         """Sends Email via Gmail SMTP"""
+#         log = NotificationLog.objects.create(
+#             notification_type='EMAIL',
+#             recipient=recipient_email,
+#             subject=subject,
+#             message=message,
+#             status='PENDING',
+#             grievance=grievance
+#         )
+
+#         try:
+#             # Using EmailMessage for better header control
+#             email = EmailMessage(
+#                 subject=subject,
+#                 body=message,
+#                 from_email=settings.DEFAULT_FROM_EMAIL,
+#                 to=[recipient_email],
+#             )
+#             email.send(fail_silently=False)
+#             log.status = 'SENT'
+#         except Exception as e:
+#             log.status = 'FAILED'
+#             log.error_message = str(e)
+#             print(f"SMTP Error: {e}") # Debugging in console
+        
+#         log.save()
+#         return log.status == 'SENT'
+    
+#     # ============= NEW: HTML EMAIL METHOD =============
+#     @staticmethod
+#     def send_html_email(recipient_email: str, subject: str, template_name: str, grievance=None, context=None):
+#         """
+#         Send HTML email using Django templates with dynamic data extraction.
+#         """
+#         if context is None:
+#             context = {}
+    
+#         # Extract data from grievance object automatically
+#         if grievance:
+#             context.update({
+#                 'complaint_id': grievance.complaint_id,
+#                 'citizen_name': grievance.citizen_name,
+#                 'subject': grievance.subject,
+#                 'department': grievance.department.name if grievance.department else 'General',
+#                 'submitted_at': grievance.submitted_at,
+#                 'deadline': grievance.deadline,
+#                 'status': grievance.status,
+#                 'resolved_at': grievance.resolved_at,
+#                 'resolution_summary': grievance.resolution_summary,
+#                 'assigned_officer': grievance.assigned_to.get_full_name() if grievance.assigned_to else None,
+#                 'category': grievance.category.name if grievance.category else 'General',
+#                 'feedback_token': getattr(grievance, 'feedback_token', None),
+#                 'tracking_url': f"{getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')}/track/{grievance.complaint_id}",
+#             })
+        
+#         # Add status history for timeline (for status_update template)
+#             if template_name == 'status_update':
+#                 history = grievance.history.all().order_by('-updated_at')[:5]
+#                 status_history = []
+#                 for h in history:
+#                     status_history.append({
+#                         'status': h.status,
+#                         'status_display': dict(grievance.STATUS_CHOICES).get(h.status, h.status),
+#                         'remarks': h.remarks,
+#                         'updated_at': h.updated_at
+#                     })
+#                 context['status_history'] = status_history
+#                 context['status_display'] = dict(grievance.STATUS_CHOICES).get(grievance.status, grievance.status)
+        
+#         # Add common context
+#         context.update({
+#             'year': timezone.now().year,
+#             'support_email': getattr(settings, 'SUPPORT_EMAIL', 'support@example.com'),
+#             'system_name': getattr(settings, 'SYSTEM_NAME', 'Grievance Management System'),
+#             'portal_url': getattr(settings, 'FRONTEND_URL', 'http://localhost:5173'),
+#             'auto_close_days': getattr(settings, 'GRIEVANCE_AUTO_CLOSE_DAYS', 30),
+#         })
+        
+#         # Render HTML template
+#         html_template_name = f'emails/{template_name}.html'
+#         try:
+#             html_content = render_to_string(html_template_name, context)
+#             plain_message = strip_tags(html_content)
+#         except Exception as e:
+#             print(f"Template error: {e}")
+#             html_content = context.get('message', 'Thank you for using our service.')
+#             plain_message = html_content
+        
+#         # Log and send email
+#         log = NotificationLog.objects.create(
+#             notification_type='EMAIL',
+#             recipient=recipient_email,
+#             subject=subject,
+#             message=plain_message[:1000],
+#             status='PENDING',
+#             grievance=grievance
+#         )
+        
+#         try:
+#             email = EmailMessage(
+#                 subject=subject,
+#                 body=html_content,
+#                 from_email=settings.DEFAULT_FROM_EMAIL,
+#                 to=[recipient_email],
+#             )
+#             email.content_subtype = 'html'
+#             email.send(fail_silently=False)
+#             log.status = 'SENT'
+#         except Exception as e:
+#             log.status = 'FAILED'
+#             log.error_message = str(e)
+#             print(f"HTML Email Error: {e}")
+        
+#         log.save()
+#         return log.status == 'SENT'
+    
+#     @staticmethod
+#     def send_whatsapp(recipient_mobile: str, grievance=None):
+#         """Sends WhatsApp message via Meta Cloud API using 'hello_world' template"""
+        
+#         # CLEANER: Meta wants exactly '91' + '10-digit-number'
+#         # This removes any '+', '-', or extra '91' if already present
+#         clean_number = str(recipient_mobile).replace('+', '').strip()
+#         if not clean_number.startswith('91'):
+#             clean_number = f"91{clean_number}"
+        
+#         # If the number is now 9191..., fix it
+#         if clean_number.startswith('9191'):
+#             clean_number = clean_number[2:]
+
+#         log = NotificationLog.objects.create(
+#             notification_type='WHATSAPP',
+#             recipient=clean_number,
+#             message="Meta: hello_world template",
+#             status='PENDING',
+#             grievance=grievance
+#         )
+
+#         url = f"https://graph.facebook.com/{settings.WHATSAPP_VERSION}/{settings.WHATSAPP_PHONE_ID}/messages"
+#         headers = {
+#             "Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}",
+#             "Content-Type": "application/json"
+#         }
+        
+#         payload = {
+#             "messaging_product": "whatsapp",
+#             "to": clean_number,
+#             "type": "template",
+#             "template": {
+#                 "name": "hello_world",
+#                 "language": {"code": "en_US"}
+#             }
+#         }
+
+#         try:
+#             print(f"DEBUG: Attempting WhatsApp to {clean_number}...") # Watch Celery Term
+#             response = requests.post(url, headers=headers, json=payload, timeout=10)
+            
+#             if response.status_code == 200:
+#                 log.status = 'SENT'
+#                 print("DEBUG: WhatsApp Success!")
+#             else:
+#                 log.status = 'FAILED'
+#                 log.error_message = response.text
+#                 print(f"DEBUG: WhatsApp Failed: {response.text}")
+#         except Exception as e:
+#             log.status = 'FAILED'
+#             log.error_message = str(e)
+#             print(f"DEBUG: WhatsApp Exception: {str(e)}")
+        
+#         log.save()
+#         return log.status == 'SENT'
+
+
+
 class NotificationService:
     @staticmethod
     def send_sms(recipient_mobile: str, message: str, grievance=None):
-        """Sends SMS via MSG91 Flow API"""
+        """Sends SMS via Twilio API (Swapped cleanly from MSG91)"""
+        # 1. Maintain tracking log generation
         log = NotificationLog.objects.create(
             notification_type='SMS',
             recipient=recipient_mobile,
@@ -348,29 +567,31 @@ class NotificationService:
             grievance=grievance
         )
 
-        # To stop MSG91 from sending during local testing, you can comment the block below
-        url = "https://api.msg91.com/api/v5/flow/"
-        payload = {
-            "template_id": settings.MSG91_FLOW_ID,
-            "sender": settings.MSG91_SENDER_ID,
-            "mobiles": f"91{recipient_mobile}",
-            "var": message 
-        }
-        headers = {
-            "authkey": settings.MSG91_AUTH_KEY,
-            "content-type": "application/json"
-        }
+        # 2. Format mobile string automatically to standard E.164 (+91...) for Twilio
+        clean_number = str(recipient_mobile).strip().replace(' ', '')
+        if not clean_number.startswith('+'):
+            if clean_number.startswith('91') and len(clean_number) > 10:
+                clean_number = f"+{clean_number}"
+            else:
+                clean_number = f"+91{clean_number}"
 
         try:
-            response = requests.post(url, data=json.dumps(payload), headers=headers)
-            if response.status_code == 200:
-                log.status = 'SENT'
-            else:
-                log.status = 'FAILED'
-                log.error_message = response.text
+            # 3. Fire message execution via Twilio Client wrapper
+            client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
+            
+            response = client.messages.create(
+                body=message,
+                from_=settings.TWILIO_PHONE_NUMBER,
+                to=clean_number
+            )
+            
+            log.status = 'SENT'
+            print(f"DEBUG: Twilio SMS dispatch success! SID Reference: {response.sid}")
+            
         except Exception as e:
             log.status = 'FAILED'
             log.error_message = str(e)
+            print(f"DEBUG: Twilio dispatch error encountered: {str(e)}")
         
         log.save()
         return log.status == 'SENT'
@@ -405,7 +626,7 @@ class NotificationService:
         log.save()
         return log.status == 'SENT'
     
-    # ============= NEW: HTML EMAIL METHOD =============
+    # ============= HTML EMAIL METHOD =============
     @staticmethod
     def send_html_email(recipient_email: str, subject: str, template_name: str, grievance=None, context=None):
         """
@@ -494,58 +715,39 @@ class NotificationService:
         return log.status == 'SENT'
     
     @staticmethod
-    def send_whatsapp(recipient_mobile: str, grievance=None):
-        """Sends WhatsApp message via Meta Cloud API using 'hello_world' template"""
-        
-        # CLEANER: Meta wants exactly '91' + '10-digit-number'
-        # This removes any '+', '-', or extra '91' if already present
-        clean_number = str(recipient_mobile).replace('+', '').strip()
-        if not clean_number.startswith('91'):
-            clean_number = f"91{clean_number}"
-        
-        # If the number is now 9191..., fix it
-        if clean_number.startswith('9191'):
-            clean_number = clean_number[2:]
-
+    def send_whatsapp(recipient_mobile: str, message: str, grievance=None):
+        """Sends WhatsApp message via Twilio Sandbox API with dynamic text"""
         log = NotificationLog.objects.create(
             notification_type='WHATSAPP',
-            recipient=clean_number,
-            message="Meta: hello_world template",
+            recipient=recipient_mobile,
+            message=message,
             status='PENDING',
             grievance=grievance
         )
 
-        url = f"https://graph.facebook.com/{settings.WHATSAPP_VERSION}/{settings.WHATSAPP_PHONE_ID}/messages"
-        headers = {
-            "Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}",
-            "Content-Type": "application/json"
-        }
-        
-        payload = {
-            "messaging_product": "whatsapp",
-            "to": clean_number,
-            "type": "template",
-            "template": {
-                "name": "hello_world",
-                "language": {"code": "en_US"}
-            }
-        }
+        # Format number to standard E.164 (+91...)
+        clean_number = str(recipient_mobile).strip().replace(' ', '').replace('+', '')
+        if not clean_number.startswith('91'):
+            clean_number = f"91{clean_number}"
+        full_number = f"+{clean_number}"
 
         try:
-            print(f"DEBUG: Attempting WhatsApp to {clean_number}...") # Watch Celery Term
-            response = requests.post(url, headers=headers, json=payload, timeout=10)
+            # Initialize Twilio Client
+            client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
             
-            if response.status_code == 200:
-                log.status = 'SENT'
-                print("DEBUG: WhatsApp Success!")
-            else:
-                log.status = 'FAILED'
-                log.error_message = response.text
-                print(f"DEBUG: WhatsApp Failed: {response.text}")
+            # Twilio requires 'whatsapp:' identifier wrappers
+            response = client.messages.create(
+                body=message,
+                from_='whatsapp:+14155238886',  # Twilio Global Sandbox Number
+                to=f'whatsapp:{full_number}'
+            )
+            
+            log.status = 'SENT'
+            print("DEBUG: Twilio WhatsApp Success!")
         except Exception as e:
             log.status = 'FAILED'
             log.error_message = str(e)
-            print(f"DEBUG: WhatsApp Exception: {str(e)}")
+            print(f"DEBUG: Twilio WhatsApp Exception: {str(e)}")
         
         log.save()
         return log.status == 'SENT'

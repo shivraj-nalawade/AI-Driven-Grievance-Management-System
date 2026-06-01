@@ -32,15 +32,23 @@ def send_registration_notifications_task(grievance_id):
                 }
             )
         
-        # 2. Trigger WhatsApp (CRITICAL: Mobile comes from the grievance object)
+        # Define uniform registration text message string
+        reg_msg = f"Grievance Flow: Your complaint has been registered. ID: {grievance.complaint_id}. Status: SUBMITTED."
+
+        # 2. Trigger WhatsApp (Passes uniform message string dynamically)
         if grievance.citizen_mobile:
             NotificationService.send_whatsapp(
                 grievance.citizen_mobile, 
+                message=reg_msg,
                 grievance=grievance
             )
             
-        return f"All notifications (Email/WA) processed for {grievance.complaint_id}"
-        
+        # 3. Trigger Twilio SMS on Initial Registration
+        if grievance.citizen_mobile:
+            NotificationService.send_sms(grievance.citizen_mobile, reg_msg, grievance=grievance)
+            
+        return f"All notifications (Email/WA/SMS) processed for {grievance.complaint_id}"
+    
     except Exception as e:
         print(f"TASK ERROR: {str(e)}")
         return str(e)
@@ -48,7 +56,7 @@ def send_registration_notifications_task(grievance_id):
 @shared_task
 def send_status_update_notification_task(grievance_id, status, remarks):
     """
-    Background task for status updates.
+    Background task for status updates. Sends both SMS and WhatsApp synchronously.
     """
     try:
         grievance = Grievance.objects.get(id=grievance_id)
@@ -72,8 +80,14 @@ def send_status_update_notification_task(grievance_id, status, remarks):
                 }
             )
         
+        # 📱 1. Dispatch SMS Notification Pipeline
         NotificationService.send_sms(grievance.citizen_mobile, update_msg, grievance=grievance)
-        return f"Status update sent for {grievance.complaint_id}"
+        
+        # 🟢 2. Dispatch WhatsApp Notification Pipeline (ADDED FOR TRACKING)
+        if grievance.citizen_mobile:
+            NotificationService.send_whatsapp(grievance.citizen_mobile, message=update_msg, grievance=grievance)
+
+        return f"Status update completely dispatched via SMS and WhatsApp for {grievance.complaint_id}"
     except Exception as e:
         return str(e)
 
