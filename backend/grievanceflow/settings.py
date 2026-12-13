@@ -162,8 +162,15 @@ EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='') # PULLING FROM .
 DEFAULT_FROM_EMAIL = f"GMS Portal <{EMAIL_HOST_USER}>"
 
 # --- Celery & Redis Configuration ---
-CELERY_BROKER_URL = 'redis://localhost:6380/0'
-CELERY_RESULT_BACKEND = 'redis://localhost:6380/0'
+CELERY_BROKER_URL = config(
+    'CELERY_BROKER_URL',
+    default='redis://localhost:6380/0'
+)
+
+CELERY_RESULT_BACKEND = config(
+    'CELERY_RESULT_BACKEND',
+    default='redis://localhost:6380/0'
+)
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'

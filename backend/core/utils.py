@@ -599,6 +599,8 @@ class NotificationService:
     @staticmethod
     def send_email(recipient_email: str, subject: str, message: str, grievance=None):
         """Sends Email via Gmail SMTP"""
+        if not getattr(settings, 'EMAIL_ENABLED', True):
+            return False
         log = NotificationLog.objects.create(
             notification_type='EMAIL',
             recipient=recipient_email,
@@ -632,6 +634,8 @@ class NotificationService:
         """
         Send HTML email using Django templates with dynamic data extraction.
         """
+        if not getattr(settings, 'EMAIL_ENABLED', True):
+            return False
         if context is None:
             context = {}
     
