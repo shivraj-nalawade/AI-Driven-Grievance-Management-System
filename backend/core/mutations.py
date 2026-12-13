@@ -68,15 +68,9 @@ class SubmitGrievance(graphene.Mutation):
             updated_by=None
         )
 
-        # 5. WEEK 3: Handed off to Celery Task for background processing
-        # 5. WEEK 3: Handed off to Celery Task for background processing
-        print("DEBUG: Reached notification dispatch", flush=True)
-        print(f"DEBUG: Grievance ID: {grievance.id}", flush=True)
-        print(f"DEBUG: Broker: {send_registration_notifications_task.app.conf.broker_url}", flush=True)
-
-        task = send_registration_notifications_task.delay(grievance.id)
-
-        print(f"DEBUG: Celery Task ID: {task.id}", flush=True)
+        
+        # 5. Hand off notifications to Celery for background processing
+        send_registration_notifications_task.delay(grievance.id)
 
         return SubmitGrievance(grievance=grievance)
 
